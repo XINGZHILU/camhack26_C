@@ -198,6 +198,10 @@ int main(int argc, char** argv) {
         std::cerr << "Could not create an OpenGL 3.3 core context: " << SDL_GetError() << "\n";
         return 1;
     }
+    if (!ls::render::load_gl()) {
+        std::cerr << "Could not load the OpenGL 3.3 functions: " << SDL_GetError() << "\n";
+        return 1;
+    }
     SDL_GL_SetSwapInterval(1);
     std::cout << "OpenGL " << glGetString(GL_VERSION) << " (" << glGetString(GL_RENDERER) << ")\n";
     SDL_StartTextInput();
