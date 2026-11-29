@@ -63,13 +63,19 @@ if(LIGHTSPEED_GAME)
   add_executable(lightspeed
     src/main.cpp
     src/game.cpp
+    src/game_view.cpp
+    src/game_fx.cpp
+    src/game_hud.cpp
     src/render/gl.cpp
-    src/render/rel_shader.cpp
+    src/render/mesh.cpp
     src/render/scenery.cpp
-    src/ui/text.cpp
+    src/render/scenery_decor.cpp
+    src/render/scenery_bodies.cpp
+    src/ui/draw.cpp
     src/ui/hud.cpp
     src/ui/menu.cpp
     src/ui/controller.cpp)
+  add_dependencies(lightspeed lightspeed_server)  # --host starts it
   target_include_directories(lightspeed PRIVATE third_party)
   target_link_libraries(lightspeed PRIVATE lightspeed_net SDL2::SDL2 OpenGL::GL)
   if(TARGET SDL2::SDL2main)
@@ -78,7 +84,7 @@ if(LIGHTSPEED_GAME)
   if(APPLE)
     target_compile_definitions(lightspeed PRIVATE GL_SILENCE_DEPRECATION)
   endif()
-  # Fonts are looked up next to the executable.
+  # Shaders and fonts are looked up next to the executable.
   add_custom_command(TARGET lightspeed POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory
                      ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:lightspeed>/assets)
 endif()

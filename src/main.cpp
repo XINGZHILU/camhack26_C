@@ -1,0 +1,267 @@
+// Lightspeed Racing - special relativity at 100 u/s.  The game client.
+#include <SDL.h>
+
+#include <asio.hpp>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <thread>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <signal.h>
+#include <spawn.h>
+extern char** environ;
+#endif
+
+#include "game.hpp"
+#include "net/client.hpp"
+
+using namespace ls;
+
+namespace {
+
+struct Args {
+    double c = 100.0, max_beta = 0.99;
+    bool host = false, testing = false;
+    std::string join, name, race;
+    int port = net::DEFAULT_PORT, laps = 2;
+};
+
+const char* USAGE =
+    "usage: lightspeed [--c C] [--max-beta B] [--host] [--join HOST[:PORT]] [--name NAME]\n"
+    "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing]\n\n"
+    "Lightspeed Racing - special relativity at 100 u/s\n\n"
+    "  --c C              speed of light in units/s (default 100)\n"
+    "  --max-beta B       engine top speed as a fraction of c, must be < 1 (default 0.99)\n"
+    "  --race {quick,gp}  skip the home screen: quick race or Grand Prix\n"
+    "  --laps N           laps per round (default 2; multiplayer: set by the host)\n"
+    "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n\n"
+    "multiplayer:\n"
+    "  --host             start a race server here and join it\n"
+    "  --join HOST[:PORT] join a race server\n"
+    "  --name NAME        your driver name\n"
+    "  --port PORT        server port (default 50505)\n";
+
+[[noreturn]] void fail(const std::string& msg) {
+    std::cerr << USAGE << "\nlightspeed: error: " << msg << "\n";
+    std::exit(2);
+}
+
+Args parse(int argc, char** argv) {
+    Args a;
+    for (int i = 1; i < argc; ++i) {
+        std::string k = argv[i];
+        auto val = [&]() -> std::string {
+            if (i + 1 >= argc) fail("argument " + k + ": expected one argument");
+            return argv[++i];
+        };
+        try {
+            if (k == "-h" || k == "--help") {
+                std::cout << USAGE;
+                std::exit(0);
+            } else if (k == "--c") a.c = std::stod(val());
+            else if (k == "--max-beta") a.max_beta = std::stod(val());
+            else if (k == "--host") a.host = true;
+            else if (k == "--join") a.join = val();
+            else if (k == "--name") a.name = val();
+            else if (k == "--race") {
+                a.race = val();
+                if (a.race != "quick" && a.race != "gp") fail("argument --race: invalid choice: '" + a.race + "'");
+            } else if (k == "--port") a.port = std::stoi(val());
+            else if (k == "--laps") a.laps = std::stoi(val());
+            else if (k == "--testing") a.testing = true;
+            else fail("unrecognized arguments: " + k);
+        } catch (const std::logic_error&) {
+            fail("argument " + k + ": invalid value");
+        }
+    }
+    if (!(a.max_beta > 0.0 && a.max_beta < 1.0)) fail("--max-beta must be between 0 and 1");
+    if (a.c < C_MIN || a.c > C_MAX) fail("--c must be between 30 and 1000");
+    if (a.host && !a.join.empty()) fail("use either --host or --join");
+    if (a.name.empty()) {
+        const char* u = std::getenv("USER");
+        if (!u) u = std::getenv("USERNAME");
+        a.name = u ? u : "Driver";
+    }
+    return a;
+}
+
+#ifndef _WIN32
+pid_t server_pid = 0;
+void stop_server() {
+    if (server_pid > 0) kill(server_pid, SIGTERM);
+}
+#endif
+
+// --host: run lightspeed_server in a child process next to this executable.
+void start_server(const Args& a) {
+    {
+        asio::io_context io;
+        asio::ip::tcp::acceptor probe(io);
+        asio::error_code ec;
+        probe.open(asio::ip::tcp::v4(), ec);
+        probe.bind({asio::ip::address_v4::any(), asio::ip::port_type(a.port)}, ec);
+        if (ec) throw std::runtime_error("Port " + std::to_string(a.port) + " is already in use (another server running?). Try --port.");
+    }
+    std::string dir;
+    if (char* base = SDL_GetBasePath()) {
+        dir = base;
+        SDL_free(base);
+    }
+#ifdef _WIN32
+    std::string exe = dir + "lightspeed_server.exe";
+#else
+    std::string exe = dir + "lightspeed_server";
+#endif
+    std::vector<std::string> args = {exe, "--port", std::to_string(a.port), "--laps", std::to_string(a.laps),
+                                     "--c", ui::strf("%g", a.c), "--max-beta", ui::strf("%g", a.max_beta)};
+    std::vector<char*> argv;
+    for (auto& s : args) argv.push_back(s.data());
+    argv.push_back(nullptr);
+#ifdef _WIN32
+    if (_spawnv(_P_NOWAIT, exe.c_str(), argv.data()) == -1) throw std::runtime_error("could not start " + exe);
+#else
+    if (posix_spawn(&server_pid, exe.c_str(), nullptr, nullptr, argv.data(), environ) != 0)
+        throw std::runtime_error("could not start " + exe);
+    std::atexit(stop_server);
+#endif
+}
+
+std::unique_ptr<Session> connect(const std::string& host, int port, const std::string& name, double wait = 0.0) {
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(wait);
+    while (true) {
+        try {
+            return std::make_unique<net::NetSession>(host, port, name);
+        } catch (const std::exception&) {
+            if (std::chrono::steady_clock::now() > deadline) throw;
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        }
+    }
+}
+
+std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode) {
+    Config cfg;
+    cfg.c = c;
+    cfg.max_beta = max_beta;
+    return std::make_unique<LocalSession>(cfg, laps, std::nullopt, mode);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Args args = parse(argc, argv);
+    std::unique_ptr<Session> session;
+    if (args.host || !args.join.empty() || !args.race.empty()) {
+        try {
+            if (args.host) {
+                start_server(args);
+                session = connect("127.0.0.1", args.port, args.name, 10.0);
+            } else if (!args.join.empty()) {
+                auto [h, p] = net::parse_address(args.join, args.port);
+                session = connect(h, p, args.name);
+            } else {
+                session = local(args.c, args.max_beta, args.laps, args.race);
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "Could not connect: " << e.what() << "\n";
+            return 1;
+        }
+    }
+
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
+        std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
+        return 1;
+    }
+    // Core profile everywhere (macOS only offers GL 2.1 otherwise, which rejects our shaders).
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_Window* window = SDL_CreateWindow("Lightspeed Racing", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1600, 900,
+                                          SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!window) {
+        std::cerr << "Could not open window: " << SDL_GetError() << "\n";
+        return 1;
+    }
+    SDL_GLContext gl = SDL_GL_CreateContext(window);
+    if (!gl) {
+        std::cerr << "Could not create an OpenGL 3.3 core context: " << SDL_GetError() << "\n";
+        return 1;
+    }
+    SDL_GL_SetSwapInterval(1);
+    std::cout << "OpenGL " << glGetString(GL_VERSION) << " (" << glGetString(GL_RENDERER) << ")\n";
+    SDL_StartTextInput();
+
+    int code = 0;
+    try {
+        std::unique_ptr<Game> game;
+        bool server_started = false;
+        if (session) {
+            game = std::make_unique<Game>(std::move(session), false, nullptr, args.testing);
+        } else {  // home screen over an AI race
+            auto demo_session = [] { return local(100.0, 0.99, 3, "quick"); };
+            Game* g = nullptr;
+            auto back_home = [&] {
+                g->set_session(demo_session(), true);
+                g->home->enabled = true;
+            };
+            game = std::make_unique<Game>(demo_session(), true, back_home, args.testing);
+            g = game.get();
+            auto start = [&](const std::string& mode, const std::string& driver, const std::string& address, double c,
+                             int laps) -> std::optional<std::string> {
+                std::unique_ptr<Session> s;
+                try {
+                    if (mode == "gp" || mode == "quick") {
+                        s = local(c, args.max_beta, laps, mode);
+                        s->player()->kind = driver;
+                    } else if (mode == "host") {
+                        if (!server_started) {
+                            args.c = c;
+                            args.laps = laps;
+                            start_server(args);
+                            server_started = true;
+                        }
+                        s = connect("127.0.0.1", args.port, driver, 10.0);
+                    } else {
+                        auto [h, p] = net::parse_address(address.empty() ? "127.0.0.1" : address, args.port);
+                        s = connect(h, p, driver);
+                    }
+                } catch (const std::exception& e) {
+                    return std::string("could not start: ") + e.what();
+                }
+                g->home->enabled = false;
+                g->set_session(std::move(s));
+                return std::nullopt;
+            };
+            game->home = std::make_unique<ui::HomeScreen>(start, args.name, args.join.empty() ? "127.0.0.1" : args.join,
+                                                          args.c, args.laps);
+        }
+        auto last = std::chrono::steady_clock::now();
+        while (!game->quit) {
+            SDL_Event ev;
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_QUIT) game->quit = true;
+                game->handle_event(ev);
+            }
+            auto now = std::chrono::steady_clock::now();
+            double dt = std::chrono::duration<double>(now - last).count();
+            last = now;
+            int w, h;
+            SDL_GL_GetDrawableSize(window, &w, &h);
+            game->frame(std::min(dt, 0.25), std::max(w, 1), std::max(h, 1));
+            SDL_GL_SwapWindow(window);
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "lightspeed: " << e.what() << "\n";
+        code = 1;
+    }
+    SDL_GL_DeleteContext(gl);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return code;
+}
