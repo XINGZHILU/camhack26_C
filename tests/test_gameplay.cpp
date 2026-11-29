@@ -128,6 +128,23 @@ TEST_CASE("single player rounds change level", "[gameplay]") {
     CHECK(w.player->track == &w.level->track());
 }
 
+TEST_CASE("race clocks stop when you finish", "[gameplay]") {
+    LocalSession s(Config{}, 1, 2u);
+    Race& race = *s.race;
+    while (race.state != RACING) s.advance(1.0 / 60, 1.0, 0.0);
+    for (int i = 0; i < 60; ++i) s.advance(1.0 / 60, 1.0, 0.0);
+    s.player()->lap->laps = 1;  // only you finish; the round goes on
+    s.advance(1.0 / 60, 0.0, 0.0);
+    REQUIRE(race.state == RACING);
+    RaceView at_line = s.race_view();
+    REQUIRE(at_line.finished);
+    for (int i = 0; i < 120; ++i) s.advance(1.0 / 60, 0.0, 0.0);
+    RaceView later = s.race_view();
+    CHECK(later.t == at_line.t);
+    CHECK(later.tau == at_line.tau);
+    CHECK(later.tau == *race.results[0].pt);
+}
+
 TEST_CASE("local session can cycle maps", "[gameplay]") {
     LocalSession s(Config{}, 1, 2u);
     int count = int(circuits::levels().size());
