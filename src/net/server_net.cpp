@@ -80,11 +80,15 @@ private:
         } catch (const std::exception&) {
             return false;
         }
+        bool well_formed = msg.is_object() && msg.contains("t") && msg["t"].is_string();
         if (client_) {
-            srv_.on_message(client_, msg);
+            try {
+                if (well_formed) srv_.on_message(client_, msg);
+            } catch (const json::exception&) {  // malformed fields: ignore the message
+            }
             return true;
         }
-        if (msg.value("t", "") != "hello" || !msg.contains("v") || msg["v"] != VERSION) {
+        if (!well_formed || msg["t"] != "hello" || !msg.contains("v") || msg["v"] != VERSION) {
             write(encode({{"t", "error"}, {"msg", "protocol mismatch (server speaks v" + std::to_string(VERSION) + ")"}}));
             closing_after_write();
             return true;
