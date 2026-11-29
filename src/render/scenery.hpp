@@ -15,6 +15,7 @@ struct StaticPart {
     MeshBuilder mesh;
     int depth_offset = 0;      // polygon offset, to keep road markings above the road
     double particle_box = 0.0; // > 0: weather particle field (animated in the vertex shader)
+    double particle_height = 1.0; // vertical wrap band of that field
     Vec3 air_velocity{};       // weather drift (obj_vel)
 };
 

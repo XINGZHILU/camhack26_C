@@ -93,8 +93,9 @@ std::optional<StaticPart> weather_part(const Theme& theme, unsigned seed) {
     std::mt19937_64 rng(seed);
     StaticPart part;
     MeshBuilder& b = part.mesh;
+    double height = w.streak ? 40.0 : 14.0;  // the shader wraps y over this band, so any start in it is fine
     for (int n = 0; n < w.count; ++n) {
-        Vec3 c{uniform(rng, 0, WEATHER_BOX), uniform(rng, 0.3, w.streak ? 40.0 : 14.0), uniform(rng, 0, WEATHER_BOX)};
+        Vec3 c{uniform(rng, 0, WEATHER_BOX), uniform(rng, 0.0, height), uniform(rng, 0, WEATHER_BOX)};
         uint32_t k = uint32_t(b.count());
         RGBA col = rgba(tint(w.col, uniform(rng, 0.7, 1.1)), GLOW);
         for (auto [sx, sy] : {std::pair{-w.hs, -w.ha}, {w.hs, -w.ha}, {w.hs, w.ha}, {-w.hs, w.ha}})
@@ -102,6 +103,7 @@ std::optional<StaticPart> weather_part(const Theme& theme, unsigned seed) {
         b.t.insert(b.t.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
     }
     part.particle_box = WEATHER_BOX;
+    part.particle_height = height;
     part.air_velocity = w.vel;
     return part;
 }
