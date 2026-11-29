@@ -2,7 +2,10 @@
 #include <SDL.h>
 
 #include <asio.hpp>
+#include <cctype>
 #include <chrono>
+#include <cstring>
+#include <sstream>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -241,8 +244,30 @@ int main(int argc, char** argv) {
             game->home = std::make_unique<ui::HomeScreen>(start, args.name, args.join.empty() ? "127.0.0.1" : args.join,
                                                           args.c, args.laps);
         }
+        // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,
+        // LIGHTSPEED_SCREENSHOT="file.bmp[:frame]" saves that frame (default 180) and quits.
+        std::vector<std::pair<long, std::string>> script;
+        if (const char* keys = std::getenv("LIGHTSPEED_KEYS")) {
+            std::stringstream ss(keys);
+            std::string item;
+            while (std::getline(ss, item, ','))
+                if (auto colon = item.find(':'); colon != std::string::npos)
+                    script.push_back({std::stol(item.substr(0, colon)), item.substr(colon + 1)});
+        }
+        std::string shot;
+        long shot_frame = 180, frame = 0;
+        if (const char* env = std::getenv("LIGHTSPEED_SCREENSHOT")) {
+            shot = env;
+            if (auto colon = shot.rfind(':'); colon != std::string::npos && colon + 1 < shot.size() &&
+                                               std::isdigit(static_cast<unsigned char>(shot[colon + 1]))) {
+                shot_frame = std::stol(shot.substr(colon + 1));
+                shot.resize(colon);
+            }
+        }
         auto last = std::chrono::steady_clock::now();
         while (!game->quit) {
+            for (auto& [f, key] : script)
+                if (f == frame) game->input(key);
             SDL_Event ev;
             while (SDL_PollEvent(&ev)) {
                 if (ev.type == SDL_QUIT) game->quit = true;
@@ -254,7 +279,19 @@ int main(int argc, char** argv) {
             int w, h;
             SDL_GL_GetDrawableSize(window, &w, &h);
             game->frame(std::min(dt, 0.25), std::max(w, 1), std::max(h, 1));
+            if (!shot.empty() && frame == shot_frame) {
+                std::vector<unsigned char> px(size_t(w) * h * 4);
+                glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
+                for (int y = 0; y < h; ++y)  // GL rows start at the bottom
+                    std::memcpy(static_cast<unsigned char*>(surf->pixels) + size_t(y) * surf->pitch,
+                                px.data() + size_t(h - 1 - y) * w * 4, size_t(w) * 4);
+                SDL_SaveBMP(surf, shot.c_str());
+                SDL_FreeSurface(surf);
+                game->quit = true;
+            }
             SDL_GL_SwapWindow(window);
+            ++frame;
         }
     } catch (const std::exception& e) {
         std::cerr << "lightspeed: " << e.what() << "\n";

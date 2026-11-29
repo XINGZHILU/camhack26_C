@@ -1,0 +1,15 @@
+# Lightspeed Racing C++ - notes for agents
+
+* Build: `cmake -S . -B build && cmake --build build -j`; tests: `ctest --test-dir build --output-on-failure`.
+  macOS: SDL2 comes from Homebrew (`brew install sdl2`) when installed, otherwise CMake builds it.
+* Port of the Python repo `XINGZHILU/camhack26`; keep behaviour, the wire protocol and the GLSL in
+  `assets/shaders/` in sync with it. `src/physics`, `src/world`, `src/circuits` and `src/net` must not
+  include SDL or OpenGL (they build into `lightspeed_core` / `lightspeed_net` and the server).
+* Per-frame track lookups use `Track::project_near(x, z, hint)` with the body's `seg` hint; the global
+  `project()` is a grid search. Avoid it in scenery loops too.
+* The client needs a core-profile context (macOS only offers GL 2.1 otherwise); shaders are `#version 330 core`.
+* Visual checks without input devices: `LIGHTSPEED_KEYS="100:escape,200:w" LIGHTSPEED_SCREENSHOT=out.bmp:300
+  ./build/lightspeed --race quick` presses keys at the given frames, saves frame 300 and quits. On a VM
+  with the Apple software renderer the game runs at only a few fps.
+* The user may run their own server on the default port 50505: use another `--port` (e.g. 50611) for
+  automated multiplayer runs and never kill processes you did not start.
