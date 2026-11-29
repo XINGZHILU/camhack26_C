@@ -68,12 +68,13 @@ bool on_track(Body& body, const Track& track, double margin) {
     return std::abs(p.lateral) <= track.half_width_of(p) + margin;
 }
 
-// Height of a car after a substep.  The vertical motion is a game rule (Newtonian gravity)
-// applied per second of the car's proper time, with vy measured in the car's own frame, so
-// at high gamma a jump lasts longer and goes further in the track frame.
+// Height of a car after a substep.  Gravity pulls with g per second of track (Earth) time, as
+// it would on a real road; vy is kept in the car's own frame (vertical speed = vy / gamma), so
+// per second of the car's clock the pull is g gamma^2.  A car only leaves the road where the
+// surface falls away faster than that, i.e. over a ramp or a sharp crest.
 static double vertical(Car& car, double h, double ground, double y0) {
-    double dtau = h / rel::gamma(car.speed, car.cfg->c);
-    double g = car.cfg->gravity, y = ground;
+    double gam = rel::gamma(car.speed, car.cfg->c), dtau = h / gam;
+    double g = car.cfg->gravity * gam * gam, y = ground;  // per second of proper time
     if (!car.air) {
         double vy_road = clampd((ground - y0) / dtau, -25.0, 25.0);  // the suspension caps the kick
         if (vy_road < car.vy - g * dtau && car.vy > 2.0) {             // launched over a crest
@@ -85,6 +86,7 @@ static double vertical(Car& car, double h, double ground, double y0) {
     }
     if (car.air) {
         car.vy -= g * dtau;
+        car.compose();  // caps the fall below c before the car moves
         y = y0 + car.vy * dtau;
         car.airtime = {car.airtime.first + dtau, car.airtime.second + h};
         if (y <= ground) {  // touchdown

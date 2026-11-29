@@ -133,15 +133,23 @@ void Game::render_view() {
         if (first_person && body == me) continue;
         double ta = anchor_time(*body, obs);
         BodyState s = body->state_at(ta);
-        double pitch = 0.0;
+        double pitch = 0.0, roll = 0.0;
         std::array<float, 4> col{1, 1, 1, 1};
-        if (body->is_car()) {  // pitch with the road / jump; armour glows gold, rocket hot
+        if (body->is_car()) {  // on the road: tilted to its surface; in the air: nose along the flight path
             auto* car = static_cast<const Car*>(body);
-            pitch = std::atan2(s.vel.y, std::max(std::hypot(s.vel.x, s.vel.z), 1.0));
+            const Track& tr = *w.track;
+            if (s.pos.y - tr.height(s.pos.x, s.pos.z) < 0.3) {
+                P2 grad = tr.height_grad(s.pos.x, s.pos.z);
+                double fx = std::sin(s.heading), fz = std::cos(s.heading);
+                pitch = std::atan(grad[0] * fx + grad[1] * fz);
+                roll = std::atan(grad[0] * fz - grad[1] * fx);
+            } else {
+                pitch = std::atan2(s.vel.y, std::max(std::hypot(s.vel.x, s.vel.z), 1.0));
+            }
             if (car->armoured()) col = {1.5f, 1.25f, 0.55f, 1};
             else if (car->tau < car->rocket_until) col = {1.3f, 1.1f, 1.0f, 1};
         }
-        draw_object(ent.mesh, model_matrix(s.pos, s.heading, pitch), s.vel, ta - t, col);
+        draw_object(ent.mesh, model_matrix(s.pos, s.heading, pitch, roll), s.vel, ta - t, col);
         // Soft shadow on the ground, cast away from the sun: it slides away and fades in the air.
         const Track& tr = *w.track;
         const Colour& sun = level_->theme.sun_dir;

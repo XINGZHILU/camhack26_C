@@ -259,3 +259,23 @@ TEST_CASE("ramp launches a fast car and it lands", "[cup]") {
     REQUIRE(p->last_air);
     CHECK((*p->last_air)[1] > (*p->last_air)[0]);  // longer in track time: time dilation
 }
+
+TEST_CASE("cars hug hilly roads and only fly briefly", "[world]") {
+    for (const Level& lv : circuits::levels()) {
+        World w(Config{}, &lv, true, false);
+        const Track& tr = *w.track;
+        long frames = 0, air = 0;
+        double highest = 0.0;
+        while (w.t < 40.0) {
+            w.advance(1.0 / 60.0);
+            for (auto& car : w.ai) {
+                ++frames;
+                air += car->air;
+                highest = std::max(highest, car->pos.y - tr.height(car->pos.x, car->pos.z));
+            }
+        }
+        INFO(lv.name);
+        CHECK(double(air) / frames < 0.1);
+        CHECK(highest < 12.0);
+    }
+}
