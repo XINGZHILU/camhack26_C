@@ -76,6 +76,7 @@ private:
     dsp::OnePole wind_l_, wind_r_, wind_hp_l_, wind_hp_r_, roar_, roar_lo_;
     double wind_now_ = 0, wind_hz_now_ = 400, rocket_now_ = 0, rocket_ph_ = 0, music_now_ = 0, sfx_now_ = 0;
     double wind_a_ = 1, hp_a_ = 0, roar_a_ = 0, roar_lo_a_ = 0;
+    double limit_ = 0, limit_release_ = 0;  // master peak limiter: envelope and its release per sample
     int ctl_ = 0;  // samples until the next control-rate update
     double sfx_sample(SfxVoice& v);
 };

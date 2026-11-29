@@ -7,10 +7,6 @@ namespace ls::ui {
 
 Col fade(Col c, double a) { return {c.r, c.g, c.b, float(c.a * std::clamp(a, 0.0, 1.0))}; }
 
-void poly(Draw& d, const std::vector<P2d>& pts, Col col) {
-    for (size_t i = 1; i + 1 < pts.size(); ++i) d.tri(pts[0], pts[i], pts[i + 1], col);
-}
-
 void outline(Draw& d, std::vector<P2d> pts, double px, Col col) {
     if (pts.empty()) return;
     pts.push_back(pts[0]);
@@ -32,9 +28,13 @@ void card(Draw& d, double x0, double y0, double x1, double y1, Col accent, doubl
     d.rect(x0, y0, x0 + 0.004, y1, fade(accent, a));
 }
 
-double keycap(Draw& d, const std::string& key, double x, double y, double scale, Col bg, Col fg) {
+double keycap_width(const Draw& d, const std::string& key, double scale) {
     auto [tw, th] = d.text_size(key, scale);
-    double w = tw + 0.6 * th, h = 1.3 * th;
+    return tw + 0.6 * th;
+}
+
+double keycap(Draw& d, const std::string& key, double x, double y, double scale, Col bg, Col fg) {
+    double th = d.text_size(key, scale).second, w = keycap_width(d, key, scale), h = 1.3 * th;
     d.rect(x, y - h / 2, x + w, y + h / 2, bg);
     d.rect(x, y - h / 2, x + w, y - h / 2 + 0.15 * th, fade(BLACK66, bg.a));  // shaded lower edge
     d.text(key, x + w / 2, y, scale, 0, 0, fg);
@@ -58,8 +58,8 @@ void chevrons(Draw& d, double x, double y, double w, int n, double phase, Col co
     for (int i = 0; i < n; ++i) {
         double top = y - i * gap, tip = top - h;
         Col c = fade(col, 0.3 + 0.35 * (1.0 + std::cos(2 * M_PI * (phase - double(i) / n))));
-        poly(d, {{x - w / 2, top}, {x, tip}, {x, tip + t}, {x - w / 2, top + t}}, c);
-        poly(d, {{x + w / 2, top}, {x + w / 2, top + t}, {x, tip + t}, {x, tip}}, c);
+        d.poly({{x - w / 2, top}, {x, tip}, {x, tip + t}, {x - w / 2, top + t}}, c);
+        d.poly({{x + w / 2, top}, {x + w / 2, top + t}, {x, tip + t}, {x, tip}}, c);
     }
 }
 
@@ -67,12 +67,12 @@ void rocket_icon(Draw& d, double x, double y, double s, double a) {
     const double ca = std::cos(M_PI / 4), sa = std::sin(M_PI / 4);
     auto at = [&](double u, double v) { return P2d{x + s * (u * ca + v * sa), y + s * (-u * sa + v * ca)}; };  // nose up-right
     Col red = fade(rgb(0.92, 0.25, 0.2), a);
-    poly(d, {at(-0.09, -0.25), at(0.09, -0.25), at(0, -0.52)}, fade(rgb(1.0, 0.55, 0.15), a));  // flame
-    poly(d, {at(-0.05, -0.25), at(0.05, -0.25), at(0, -0.4)}, fade(rgb(1.0, 0.92, 0.5), a));
-    poly(d, {at(-0.12, 0.0), at(-0.12, -0.24), at(-0.28, -0.3)}, red);  // fins
-    poly(d, {at(0.12, 0.0), at(0.28, -0.3), at(0.12, -0.24)}, red);
-    poly(d, {at(-0.12, -0.24), at(0.12, -0.24), at(0.12, 0.2), at(-0.12, 0.2)}, fade(rgb(0.92, 0.92, 0.96), a));
-    poly(d, {at(-0.12, 0.2), at(0.12, 0.2), at(0, 0.47)}, red);  // nose
+    d.poly({at(-0.09, -0.25), at(0.09, -0.25), at(0, -0.52)}, fade(rgb(1.0, 0.55, 0.15), a));  // flame
+    d.poly({at(-0.05, -0.25), at(0.05, -0.25), at(0, -0.4)}, fade(rgb(1.0, 0.92, 0.5), a));
+    d.poly({at(-0.12, 0.0), at(-0.12, -0.24), at(-0.28, -0.3)}, red);  // fins
+    d.poly({at(0.12, 0.0), at(0.28, -0.3), at(0.12, -0.24)}, red);
+    d.poly({at(-0.12, -0.24), at(0.12, -0.24), at(0.12, 0.2), at(-0.12, 0.2)}, fade(rgb(0.92, 0.92, 0.96), a));
+    d.poly({at(-0.12, 0.2), at(0.12, 0.2), at(0, 0.47)}, red);  // nose
     auto [wx, wy] = at(0, 0.05);
     d.circle(wx, wy, 0.065 * s, fade(rgb(0.2, 0.5, 0.85), a), 12);
 }
@@ -91,9 +91,9 @@ void photon_icon(Draw& d, double x, double y, double s, double a) {
 
 void shield_icon(Draw& d, double x, double y, double s, double a) {
     auto at = [&](double u, double v) { return P2d{x + s * u, y + s * v}; };
-    poly(d, {at(-0.36, 0.4), at(0.36, 0.4), at(0.36, 0.02), at(0, -0.46), at(-0.36, 0.02)}, fade(rgb(1.0, 0.8, 0.32), a));
-    poly(d, {at(-0.24, 0.29), at(0.24, 0.29), at(0.24, 0.02), at(0, -0.31), at(-0.24, 0.02)}, fade(rgb(0.72, 0.48, 0.12), a));
-    poly(d, {at(-0.24, 0.29), at(0, 0.29), at(0, -0.31), at(-0.24, 0.02)}, fade(rgb(0.85, 0.62, 0.2), a));  // lit half
+    d.poly({at(-0.36, 0.4), at(0.36, 0.4), at(0.36, 0.02), at(0, -0.46), at(-0.36, 0.02)}, fade(rgb(1.0, 0.8, 0.32), a));
+    d.poly({at(-0.24, 0.29), at(0.24, 0.29), at(0.24, 0.02), at(0, -0.31), at(-0.24, 0.02)}, fade(rgb(0.72, 0.48, 0.12), a));
+    d.poly({at(-0.24, 0.29), at(0, 0.29), at(0, -0.31), at(-0.24, 0.02)}, fade(rgb(0.85, 0.62, 0.2), a));  // lit half
 }
 
 void item_icon(Draw& d, const std::string& item, double x, double y, double s, double a) {
@@ -117,7 +117,7 @@ void shard_icon(Draw& d, double x, double y, double s, bool filled, double a) {
         outline(d, gem, 1.5, fade(DIM, 0.6 * a));
         return;
     }
-    poly(d, gem, fade(rgb(0.3, 0.75, 0.95), a));
+    d.poly(gem, fade(rgb(0.3, 0.75, 0.95), a));
     d.tri(gem[0], gem[3], {x, y}, fade(rgb(0.8, 1.0, 1.0), a));  // lit facet
 }
 
@@ -156,7 +156,7 @@ void car_icon(Draw& d, double x, double y, double len, double wid, Col col, bool
         for (double sy : {-1.0, 1.0})
             d.rect(x + (sx - 0.17) * l, y + sy * w - 0.2 * w, x + (sx + 0.17) * l, y + sy * w + 0.2 * w,
                    rgb(0.1, 0.1, 0.12, col.a));
-    poly(d, hull, col);
+    d.poly(hull, col);
     d.rect(x - 0.45 * l, y - 0.62 * w, x + 0.15 * l, y + 0.62 * w, dark);  // cabin
     d.rect(x - l, y - 1.12 * w, x - 0.82 * l, y + 1.12 * w, dark);        // rear wing
 }
@@ -167,10 +167,10 @@ void threat_marker(Draw& d, double x, double y, double t_hit, bool looks_far, do
     Col fill = rgb(1.0, 0.75 - 0.5 * urgency, 0.15);
     warning_icon(d, x, y, s, fill);
     std::string t = strf("%.1fs", t_hit);
-    auto [tw, th] = d.text_size(t, 0.8);
+    auto [tw, th] = d.text_size(t, 0.8, Font::Bold);
     double ty = y - s / 2 - 0.008 - th / 2;
     d.quad(x, ty, tw + 0.01, th + 0.004, BLACK66);
-    d.text(t, x, ty, 0.8, 0, 0, WHITE);
+    d.text(t, x, ty, 0.8, 0, 0, WHITE, Font::Bold);
     if (looks_far) chevrons(d, x, ty - th / 2 - 0.008, 0.032, 3, std::fmod(1.6 * time, 1.0), fill);
 }
 

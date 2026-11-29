@@ -160,6 +160,7 @@ private:
     void draw_ui();
     void sfx(audio::Sfx kind, double gain = 1.0, double pan = 0.0, double pitch = 1.0);
     double pan_of(Vec3 d) const;
+    bool race_on_screen() const { return hud.visible && !(home && home->enabled); }  // not the home screen
     void sound_events(const Car& p, bool wall, bool hit);
     void flash_sounds(const std::vector<Flash>& flashes);
     void other_engines(std::array<audio::EngineParams, audio::ENGINES>& eng);

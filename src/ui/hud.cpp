@@ -179,19 +179,19 @@ void Hud::draw_status(Draw& d) const {
         std::string pos = s.position ? strf("P%d", *s.position) : "P-", of = strf("/%d", s.count);
         std::string lap = s.finished ? "FINISHED" : strf("LAP %d/%d", s.lap, s.laps);
         std::string track_t = strf("%.1f s", s.t), own_t = strf("%.1f s", s.tau);
-        auto [pw, ph] = d.text_size(pos, 2.6);
-        auto [ow, oh] = d.text_size(of, 1.2);
-        auto [lw, lh] = d.text_size(lap, 0.95);
+        auto [pw, ph] = d.text_size(pos, 2.6, Font::BoldItalic);
+        auto [ow, oh] = d.text_size(of, 1.2, Font::Bold);
+        auto [lw, lh] = d.text_size(lap, 0.95, Font::Bold);
         auto [tw, th] = d.text_size(track_t, 0.7);
         double mw = d.text_size(own_t, 0.7).first;
         double w = std::max({pw + ow + 0.01, lw + 0.035, tw + mw + 0.075}) + 0.025;
         double h = ph + lh + th + 0.03;
         card(d, r - w, y - h, r + 0.008, y, ACCENT);
         double top = y - 0.006;
-        d.text(pos, r - ow - 0.006, top, 2.6, 0.5, 0.5, WHITE);
-        d.text(of, r - 0.002, top - 0.897 * ph - 0.103 * oh, 1.2, 0.5, -0.5, LIGHT_GRAY);  // on the same baseline
+        d.text(pos, r - ow - 0.006, top, 2.6, 0.5, 0.5, WHITE, Font::BoldItalic);
+        d.text(of, r - 0.002, top - 0.897 * ph - 0.103 * oh, 1.2, 0.5, -0.5, LIGHT_GRAY, Font::Bold);  // on the same baseline
         double ly = top - ph - 0.002 - lh / 2;
-        d.text(lap, r - 0.002, ly, 0.95, 0.5, 0, s.finished ? GOLD : WHITE);
+        d.text(lap, r - 0.002, ly, 0.95, 0.5, 0, s.finished ? GOLD : WHITE, Font::Bold);
         flag_icon(d, r - 0.002 - lw - 0.016, ly, 0.022);
         double cy = ly - lh / 2 - 0.007 - th / 2, x = r - 0.002;  // race time on both clocks, right to left
         d.text(own_t, x, cy, 0.7, 0.5, 0, GOLD);
@@ -213,7 +213,7 @@ void Hud::draw_status(Draw& d) const {
         std::string name = s.item;
         std::transform(name.begin(), name.end(), name.begin(), ::toupper);
         d.text(name, sx, sy - b / 2 + 0.009, 0.45, 0, 0, LIGHT_GRAY);
-        double kw = d.text_size(s.item_key, 0.6).first + 0.6 * TEXT_SIZE * 0.6;
+        double kw = keycap_width(d, s.item_key, 0.6);
         keycap(d, s.item_key, sx - kw / 2, sy - b / 2 - 0.013, 0.6, rgb(0.85, 0.85, 0.9), rgb(0.05, 0.05, 0.08));
     }
     double ex = r - b - 0.01;  // running power-ups, right to left
@@ -264,7 +264,7 @@ void Hud::draw_jump(Draw& d) const {
     card(d, x0, top - h, x1, top, ACCENT, a);
     double y = top - 0.007 - row / 2, ix = x0 + 0.026;
     jump_icon(d, ix, y, 0.03, fade(ACCENT, a));
-    d.text(j.live ? "AIRBORNE" : "AIR TIME", x0 + 0.05, y, 0.95, -0.5, 0, fade(WHITE, a));
+    d.text(j.live ? "AIRBORNE" : "AIR TIME", x0 + 0.05, y, 0.95, -0.5, 0, fade(WHITE, a), Font::Bold);
     d.text(strf("time dilation x%.2f", j.t / std::max(j.tau, 1e-6)), x1 - 0.012, y, 0.8, 0.5, 0, fade(GOLD, a));
     const double bx0 = x0 + 0.115, bx1 = x1 - 0.09;
     auto bar = [&](double y, const char* label, double frac, Col col, const std::string& value) {
@@ -285,7 +285,7 @@ void Hud::draw_jump(Draw& d) const {
     d.rect(x0 + 0.015, y - 0.001, x1 - 0.015, y + 0.001, fade(rgb(1, 1, 1, 0.2), a));
     y -= row / 2 + 0.003;
     d.tri({ix, y + 0.009}, {ix - 0.009, y - 0.007}, {ix + 0.009, y - 0.007}, fade(WHITE, a));  // apex
-    d.text(strf("PEAK %.1f m", j.peak), x0 + 0.05, y, 0.85, -0.5, 0, fade(WHITE, a));
+    d.text(strf("PEAK %.1f m", j.peak), x0 + 0.05, y, 0.85, -0.5, 0, fade(WHITE, a), Font::Bold);
     d.text(strf("length contraction x%.2f", j.own_len / std::max(j.track_len, 1e-6)), x1 - 0.012, y, 0.8, 0.5, 0, fade(ACCENT, a));
     auto measure = [&](double y, double len, Col col) {  // |<->| ruler, shrunk for the driver
         double px = 2.0;
@@ -310,7 +310,7 @@ void Hud::draw_contraction(Draw& d) const {
     Col acc = drawn ? ACCENT : DIM;
     card(d, x0, top - 0.12, x1, top, acc);
     double y = top - 0.016;
-    d.text("LENGTH CONTRACTION", x0 + 0.015, y, 0.8, -0.5, 0, acc);
+    d.text("LENGTH CONTRACTION", x0 + 0.015, y, 0.8, -0.5, 0, acc, Font::Bold);
     d.text(drawn ? strf("gamma %.2f", gamma) : contraction_note, x1 - 0.012, y, 0.65, 0.5, 0, drawn ? LIGHT_GRAY : DIM);
     y -= 0.038;
     const double L = 0.17, wid = 0.03, cx = x0 + 0.02 + L / 2, nose = cx + L / 2;
@@ -320,7 +320,7 @@ void Hud::draw_contraction(Draw& d) const {
         double rear = nose - L * k - 0.008;
         if (rear - 0.035 > cx - L / 2) d.line({{rear - 0.035, y + dy}, {rear, y + dy}}, 1.5, fade(WHITE, 0.35));
     }
-    d.text(strf("x%.2f", k), nose + 0.018, y, 1.5, -0.5, 0, WHITE);
+    d.text(strf("x%.2f", k), nose + 0.018, y, 1.5, -0.5, 0, WHITE, Font::Bold);
     d.text(strf("%.0f%% shorter", 100.0 * (1.0 - k)), x1 - 0.012, y, 0.62, 0.5, 0, LIGHT_GRAY);
     y -= 0.035;
     d.text(strf("100 m of track ahead = %.0f m for you", 100.0 * k), x0 + 0.015, y, 0.62, -0.5, 0, LIGHT_GRAY);

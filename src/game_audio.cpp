@@ -27,7 +27,7 @@ void Game::sound_events(const Car& p, bool wall, bool hit) {
     int count = v.state == COUNTDOWN && v.entered ? std::max(1, int(std::ceil(v.until - v.now))) : 0;
     bool rocket = p.tau < p.rocket_until, armour = p.armoured(), jump = hud.jump.live;
     double landed = p.last_air ? (*p.last_air)[2] : -1.0, boost = p.boost ? (*p.boost)[3] : -1.0;
-    if (h.valid && !demo) {
+    if (h.valid && race_on_screen()) {
         const double c = world->cfg->c;
         if (wall) sfx(Sfx::Wall, std::clamp(0.4 + (*p.wall_hit)[0] / c, 0.4, 1.2));
         if (hit && p.last_collision && p.last_collision->photon && p.last_collision->target) sfx(Sfx::Zap);
@@ -47,15 +47,21 @@ void Game::sound_events(const Car& p, bool wall, bool hit) {
     h = {true, p.item, v.state, p.shards, count, v.lap, v.finished, rocket, armour, jump, boost, landed};
 }
 
-// Crashes and photon hits anywhere on the track, heard from where they flash.
+// Crashes and photon hits anywhere on the track, heard from where they flash (the loudest one
+// of the frame: a pile-up is one crunch, not a stack of them).
 void Game::flash_sounds(const std::vector<Flash>& flashes) {
-    if (demo) return;
+    if (!race_on_screen()) return;
+    double best = 0.03, pan = 0.0;
     for (const Flash& f : flashes) {
         if (f.energy <= 20.0) continue;
         Vec3 d = vsub(f.pos, obs_);
-        double gain = std::clamp(std::cbrt(f.energy) / 10.0, 0.3, 1.3) / (1.0 + std::pow(vlen(d) / 30.0, 2));
-        if (gain > 0.03) sfx(Sfx::Crash, gain, pan_of(d));
+        double gain = std::clamp(std::cbrt(f.energy) / 10.0, 0.3, 1.0) / (1.0 + std::pow(vlen(d) / 30.0, 2));
+        if (gain > best) {
+            best = gain;
+            pan = pan_of(d);
+        }
     }
+    if (best > 0.03) sfx(Sfx::Crash, best, pan);
 }
 
 // Other cars' engines, heard like their light is seen: from where they appear, with the Doppler
@@ -102,7 +108,7 @@ void Game::other_engines(std::array<audio::EngineParams, audio::ENGINES>& eng) {
 void Game::audio_frame() {
     if (!audio_) return;
     const double c = world->cfg->c;
-    bool race = !demo && !(home && home->enabled);
+    bool race = race_on_screen();
     std::array<audio::EngineParams, audio::ENGINES> eng{};
     double wind = 0.0, wind_hz = 300.0, rocket = 0.0;
     if (race && !paused && sound_on) {
@@ -117,7 +123,11 @@ void Game::audio_frame() {
     }
     const std::string& st = heard_.state;
     double intensity = paused ? 0.3 : !race || st == RACING ? 1.0 : st == COUNTDOWN ? 0.45 : st == RESULTS ? 0.65 : 0.55;
-    auto track = race ? audio::Track(1 + level_->index % 3) : audio::Track::Home;
+    const Theme& th = level_->theme;  // night circuits get synthwave, dusty / volcanic ones the desert tune
+    auto track = !race               ? audio::Track::Home
+                 : th.night          ? audio::Track::Neon
+                 : th.weather == "dust" || th.weather == "embers" ? audio::Track::Desert
+                                     : audio::Track::Meadow;
     audio_->with([&](audio::Mixer& m) {
         m.engines = eng;
         m.wind = wind;
