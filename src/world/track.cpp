@@ -310,6 +310,7 @@ Projection Track::branch_projection(int k, double x, double z) const {
     const Branch& b = branches[k];
     if (x < b.bbox[0] || x > b.bbox[1] || z < b.bbox[2] || z > b.bbox[3]) return {0.0, 0.0, -1, -1, 0.0};
     Projection p = b.path->project_main(x, z, -1, b.len);  // not the segment closing the path
+    if (p.s < 0.5 || p.s > b.len - 0.5) return {0.0, 0.0, -1, -1, 0.0};  // beyond the fork or the merge
     return {pymod(b.s0 + p.s / b.len * pymod(b.s1 - b.s0, length), length), p.lateral, -1, k, p.s};
 }
 
