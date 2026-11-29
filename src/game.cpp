@@ -96,6 +96,7 @@ void Game::set_session(std::unique_ptr<Session> s, bool demo_) {
     session = std::move(s);
     world = &session->world();
     demo = demo_;
+    autopilot = false;
     if (paused) toggle_pause();
     hud.visible = !demo;
     flashes_.clear();
@@ -148,10 +149,8 @@ void Game::input(std::string key) {
         key = key == "pad a" && lobby ? "enter" : it != PAD_KEYS.end() ? it->second : key;  // online lobby: ready
     }
     if (key == "t") {
-        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
-            demo = !demo;
-            if (demo) first_person = false;
-            update_hud();
+        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick" && !demo) {
+            autopilot = !autopilot;
             return;
         }
     }
@@ -259,7 +258,7 @@ void Game::update(double dt) {
         if (dynamic_cast<LocalSession*>(session.get())) return;  // the world stands still
         throttle = 0.0;  // an online race can't wait for us
         st = steer_ = 0.0;
-    } else if (demo) {  // attract mode: the AI drives our car too
+    } else if (demo || autopilot) {  // attract mode / autopilot: the AI drives our car too
         Car* p = session->player();
         p->ai_beta = 0.97;
         p->plan();
