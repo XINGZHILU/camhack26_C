@@ -59,6 +59,8 @@ class HomeScreen {
 public:
     HomeScreen(StartFn on_start, const std::string& name, const std::string& address, double c, int laps, int cup = 0);
     bool enabled = true;
+    std::function<void(int)> cup_changed;  // fired when the cup button cycles, for the demo background
+    int cup() const { return cup_; }
     void draw(Draw& d, double time);
     void input(const std::string& key);
     void mouse_move(double x, double y) { widgets_.mouse_move(x, y); }

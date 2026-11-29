@@ -102,6 +102,7 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
     cup_button_ = {"", 0.24, modes_[0].y, 0.3, 0.05, grey, grey_hl, [this] {
                        cup_ = (cup_ + 1) % int(circuits::cups().size());
                        labels();
+                       if (cup_changed) cup_changed(cup_);
                    }};
     widgets_.buttons = {&modes_[0], &cup_button_, &modes_[1], &modes_[2], &modes_[3], &c_button_, &lap_button_};
     nav_.set(widgets_.buttons);
