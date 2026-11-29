@@ -144,7 +144,11 @@ void Server::serve(const std::string& host, int port_) {
     port = acc.local_endpoint().port();
     std::printf("Lightspeed Racing server on %s:%d: c = %g u/s, %d laps per round\n", host.c_str(), port.load(),
                 world->cfg->c, race->laps);
-    auto ips = lan_addresses();
+    std::vector<std::string> ips;  // addresses other machines can join on
+    if (ep.address().is_unspecified())
+        ips = lan_addresses();
+    else if (!ep.address().is_loopback())
+        ips = {ep.address().to_string()};
     if (ips.empty()) std::printf("No network address found: only this machine can join (127.0.0.1:%d)\n", port.load());
     for (auto& ip : ips) std::printf("Players on this network can join with:  lightspeed --join %s:%d\n", ip.c_str(), port.load());
     std::fflush(stdout);
