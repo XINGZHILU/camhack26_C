@@ -173,6 +173,7 @@ void World::collisions() {
 }
 
 void World::report(Car* car, const CollisionInfo& info) {
+    car->last_collision = info;
     events.push_back({car, info});
 }
 

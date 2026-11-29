@@ -1,0 +1,90 @@
+#include "net/protocol.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+
+namespace ls::net {
+
+std::string encode(const json& msg) { return msg.dump() + "\n"; }
+
+json decode(const std::string& line) {
+    json msg = json::parse(line, nullptr, false);
+    if (msg.is_discarded()) throw std::invalid_argument("invalid JSON");
+    if (!msg.is_object()) throw std::invalid_argument("message is not a JSON object");
+    return msg;
+}
+
+std::pair<std::string, int> parse_address(const std::string& text, int default_port) {
+    if (!text.empty() && text[0] == '[') {
+        size_t close = text.find(']');
+        std::string host = text.substr(1, close - 1);
+        std::string rest = close == std::string::npos ? "" : text.substr(close + 1);
+        return {host, !rest.empty() && rest[0] == ':' ? std::stoi(rest.substr(1)) : default_port};
+    }
+    if (std::count(text.begin(), text.end(), ':') == 1) {
+        size_t colon = text.find(':');
+        return {text.substr(0, colon), std::stoi(text.substr(colon + 1))};
+    }
+    return {text, default_port};
+}
+
+#define LS_CONFIG_FIELDS(X)                                                                                      \
+    X(c) X(max_beta) X(engine_accel) X(brake_accel) X(reverse_speed) X(rolling_decel) X(grass_drag)              \
+    X(min_turn_radius) X(max_yaw_rate) X(crate_friction) X(car_mass) X(wall_restitution) X(car_restitution)     \
+    X(crate_restitution) X(tyre_grip) X(boost_rapidity) X(rocket_accel) X(rocket_time) X(armour_time)           \
+    X(armour_factor) X(photon_energy) X(gravity) X(shard_rapidity) X(max_shards) X(history_span)
+
+json config_to_json(const Config& cfg) {
+    json j;
+#define X(f) j[#f] = cfg.f;
+    LS_CONFIG_FIELDS(X)
+#undef X
+    return j;
+}
+
+Config config_from_json(const json& j) {
+    Config cfg;
+#define X(f) \
+    if (j.contains(#f) && j[#f].is_number()) cfg.f = j[#f].get<decltype(cfg.f)>();
+    LS_CONFIG_FIELDS(X)
+#undef X
+    return cfg;
+}
+
+json vec_to_json(Vec3 v) { return json::array({v.x, v.y, v.z}); }
+Vec3 vec_from_json(const json& j) { return {j.at(0).get<double>(), j.at(1).get<double>(), j.at(2).get<double>()}; }
+
+json collision_to_json(const CollisionInfo& i) {
+    json j{{"other", i.other}, {"kinematic", i.kinematic}};
+    if (i.energy) {
+        j.update({{"E0", i.E0}, {"E1", i.E1}, {"flash", i.flash}, {"other_speed", i.other_speed},
+                  {"newton_speed", i.newton_speed}, {"p0", vec_to_json(i.p0)}, {"p1", vec_to_json(i.p1)},
+                  {"pflash", vec_to_json(i.pflash)}});
+    }
+    if (i.photon) j.update({{"photon", true}, {"E_target", i.E_target}, {"doppler", i.doppler}, {"target", i.target}});
+    return j;
+}
+
+CollisionInfo collision_from_json(const json& j) {
+    CollisionInfo i;
+    i.other = j.value("other", std::string());
+    i.kinematic = j.value("kinematic", false);
+    if (j.contains("E0")) {
+        i.energy = true;
+        i.E0 = j.value("E0", 0.0);
+        i.E1 = j.value("E1", 0.0);
+        i.flash = j.value("flash", 0.0);
+        i.other_speed = j.value("other_speed", 0.0);
+        i.newton_speed = j.value("newton_speed", 0.0);
+        i.p0 = vec_from_json(j.at("p0"));
+        i.p1 = vec_from_json(j.at("p1"));
+        i.pflash = vec_from_json(j.at("pflash"));
+    }
+    i.photon = j.value("photon", false);
+    i.E_target = j.value("E_target", 0.0);
+    i.doppler = j.value("doppler", 0.0);
+    i.target = j.value("target", false);
+    return i;
+}
+
+}  // namespace ls::net

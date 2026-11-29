@@ -97,6 +97,18 @@ public:
     virtual bool airborne() const { return false; }
 };
 
+// What a player's collision report carries (shown on the HUD, sent to network clients).
+struct CollisionInfo {
+    std::string other;
+    bool kinematic = false;
+    bool energy = false;           // E0 .. newton_speed below are set
+    double E0 = 0, E1 = 0, flash = 0, other_speed = 0, newton_speed = 0;
+    Vec3 p0, p1, pflash;
+    bool photon = false;           // Photon Blast hit: E_target, doppler, target
+    double E_target = 0, doppler = 0;
+    bool target = false;
+};
+
 class LapTracker;
 
 // No-slip car: velocity is always along the heading (plus scrubbed slip), `speed` is signed.
@@ -122,6 +134,7 @@ public:
     std::string item;              // held power-up ("" = none)
     bool use_item = false;
     int shards = 0;
+    std::optional<CollisionInfo> last_collision;
     double rocket_until = -1.0, armour_until = -1.0;
 
     void teleport(Vec3 p, double h, double t) override;
@@ -184,18 +197,6 @@ public:
     void reset(Car& car, double t);
     double progress(Car& car) const;
     bool update(Car& car, double t);
-};
-
-// What a player's collision report carries (shown on the HUD, sent to network clients).
-struct CollisionInfo {
-    std::string other;
-    bool kinematic = false;
-    bool energy = false;           // E0 .. newton_speed below are set
-    double E0 = 0, E1 = 0, flash = 0, other_speed = 0, newton_speed = 0;
-    Vec3 p0, p1, pflash;
-    bool photon = false;           // Photon Blast hit: E_target, doppler, target
-    double E_target = 0, doppler = 0;
-    bool target = false;
 };
 
 // A pulse of light moving at exactly c in a straight line (S frame).
@@ -348,7 +349,7 @@ public:
     virtual Car* player() = 0;
     virtual void advance(double real_dt, double throttle, double steer) = 0;
     virtual RaceView race_view() = 0;
-    std::pair<std::string, std::string> banner() { return banner_text(race_view()); }
+    virtual std::pair<std::string, std::string> banner() { return banner_text(race_view()); }
     virtual bool handle_key(const std::string& key) = 0;
     virtual std::vector<Flash> flash_events() { return world().flashes; }
     virtual const std::vector<Collectible>& collectibles() { return world().shards; }
