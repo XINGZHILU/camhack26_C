@@ -198,6 +198,15 @@ void LocalSession::next_round() {
     race->start(w.cars());
 }
 
+void LocalSession::switch_map(int direction) {
+    const auto& levels = circuits::levels();
+    int step = direction < 0 ? int(levels.size()) - 1 : 1;
+    int next = (world_->level->index + step) % int(levels.size());
+    world_->load_level(levels[size_t(next)]);
+    for (Car* car : world_->cars()) car->shards = 0;
+    race->start(world_->cars());
+}
+
 void LocalSession::advance(double real_dt, double throttle, double steer) {
     Car* p = player();
     p->throttle = throttle;

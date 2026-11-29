@@ -145,6 +145,23 @@ TEST_CASE("race clocks stop when you finish", "[gameplay]") {
     CHECK(later.tau == *race.results[0].pt);
 }
 
+TEST_CASE("local session can cycle maps", "[gameplay]") {
+    LocalSession s(Config{}, 1, 2u);
+    int count = int(circuits::levels().size());
+    int initial = s.world().level->index;
+
+    for (int i = 1; i <= count; ++i) {
+        s.switch_map(1);
+        CHECK(s.world().level->index == (initial + i) % count);
+    }
+    CHECK(s.race->state == COUNTDOWN);
+
+    for (int i = 1; i <= count; ++i) {
+        s.switch_map(-1);
+        CHECK(s.world().level->index == (initial + count - i % count) % count);
+    }
+}
+
 TEST_CASE("photon blast conserves four-momentum and boosts the shooter", "[powerups]") {
     auto w = lone_world();
     Car* p = w->player;
