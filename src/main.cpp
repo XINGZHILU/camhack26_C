@@ -152,6 +152,8 @@ std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::s
     return std::make_unique<LocalSession>(cfg, laps, std::nullopt, mode);
 }
 
+std::unique_ptr<Session> demo_session() { return local(100.0, 0.99, 3, "quick"); }
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -203,12 +205,11 @@ int main(int argc, char** argv) {
     int code = 0;
     try {
         std::unique_ptr<Game> game;
+        Game* g = nullptr;  // the menu callbacks below outlive the branch that creates them
         bool server_started = false;
         if (session) {
             game = std::make_unique<Game>(std::move(session), false, nullptr, args.testing);
         } else {  // home screen over an AI race
-            auto demo_session = [] { return local(100.0, 0.99, 3, "quick"); };
-            Game* g = nullptr;
             auto back_home = [&] {
                 g->set_session(demo_session(), true);
                 g->home->enabled = true;
