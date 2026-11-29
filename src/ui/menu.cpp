@@ -160,8 +160,8 @@ void HomeScreen::draw(Draw& d, double time) {
     address_.draw(d, caret);
     c_button_.draw(d);
     lap_button_.draw(d);
-    d.text(status_, 0, c_button_.y - 0.07, 0.8, 0, 0, rgb(1.0, 0.5, 0.4));
-    d.text("Esc / Start: menu (resume, home screen or quit)", 0, -0.39, 0.65, 0, 0, rgb(0.6, 0.6, 0.7));
+    d.text(status_, 0, c_button_.y - 0.035, 0.8, 0, 0.5, rgb(1.0, 0.5, 0.4));  // top-aligned: may be 2 lines
+    d.text("Esc / Start: menu (resume, home screen or quit)", 0, -0.41, 0.65, 0, 0, rgb(0.6, 0.6, 0.7));
 }
 
 PauseMenu::PauseMenu(std::function<void()> on_resume, std::function<void()> on_home, std::function<void()> on_quit)
