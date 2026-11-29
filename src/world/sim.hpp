@@ -259,6 +259,8 @@ public:
     std::vector<Car*> advance(double dt);
     std::vector<Car*> step(double dtau);
     void set_c(double c);
+    void fire_photon(Car& car);
+    void absorb(const Photon& ph, Body& b);
 
 private:
     void collisions();
@@ -267,9 +269,7 @@ private:
     void pickups_update();
     void ai_items();
     void use_items();
-    void fire_photon(Car& car);
     void photons_update(double h);
-    void absorb(const Photon& ph, Body& b);
 };
 
 inline const std::string LOBBY = "lobby", COUNTDOWN = "countdown", RACING = "racing", RESULTS = "results";
