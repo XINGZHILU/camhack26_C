@@ -1,5 +1,5 @@
 // Immediate-mode 2D drawing in Ursina-style UI coordinates: y runs from -0.5 (bottom) to 0.5
-// (top), x from -aspect/2 to aspect/2.  Solid shapes and monospace text (stb_truetype),
+// (top), x from -aspect/2 to aspect/2.  Solid shapes and text (stb_truetype),
 // batched into one draw call per flush.
 #pragma once
 
@@ -26,6 +26,9 @@ std::string strf(const char* fmt, ...);
 // Font height of a text of scale 1, in UI units (Ursina's Text.size).
 inline constexpr double TEXT_SIZE = 0.025;
 
+// The game's fonts: Chakra Petch bold / bold italic / medium and Inter (body text).
+enum class Font { Bold, BoldItalic, Medium, Body, Count };
+
 class Draw {
 public:
     void init();
@@ -45,9 +48,19 @@ public:
     void circle(double cx, double cy, double r, Col col, int seg = 32);
     void line(const std::vector<P2d>& pts, double thickness_px, const std::vector<Col>& cols);
     void line(const std::vector<P2d>& pts, double thickness_px, Col col) { line(pts, thickness_px, std::vector<Col>{col}); }
-    // Multi-line text; origin like Ursina's Text.origin: (-0.5, 0.5) = top left at (x, y).
-    void text(const std::string& s, double x, double y, double scale, double ox, double oy, Col col);
-    P2d text_size(const std::string& s, double scale) const;  // width, height in UI units
+    // Multi-line text; origin like Ursina's Text.origin: (-0.5, 0.5) = top left at (x, y).  `scale` 1 is the
+    // letter size of a TEXT_SIZE line in the original HUD font.
+    void text(const std::string& s, double x, double y, double scale, double ox, double oy, Col col,
+              Font f = Font::Medium);
+    P2d text_size(const std::string& s, double scale, Font f = Font::Medium) const;  // width, height in UI units
+
+    void poly(const std::vector<P2d>& pts, Col col);  // convex polygon
+    // One line of proportional text.  `size` is the font size (em) in UI units, `tracking` the extra
+    // space after each glyph in em (CSS letter-spacing).  (x, y): the point `ox` along the line
+    // (-0.5 left, 0 centre, 0.5 right) at the line's vertical centre.
+    void label(const std::string& s, double x, double y, Font f, double size, Col col, double ox = -0.5,
+               double tracking = 0.0);
+    double measure(const std::string& s, Font f, double size, double tracking = 0.0) const;
 
 private:
     struct V {
@@ -59,8 +72,13 @@ private:
     struct Glyph {
         float x0, y0, x1, y1, s0, t0, s1, t1, adv;
     };
-    std::array<Glyph, 96> glyphs_{};
-    float px_ = 48.0f, ascent_ = 38.0f;
+    struct FontData {
+        std::array<Glyph, 96> glyphs{};
+        float px = 48.0f, ascent = 38.0f, descent = -10.0f, em = 40.0f;  // in baked pixels
+    };
+    std::array<FontData, size_t(Font::Count)> fonts_{};
+    static double line_width(const FontData& fd, const std::string& line);  // in baked pixels
+    static double text_k(const FontData& fd, double scale);
     void put(double x, double y, double u, double v, Col c);
 };
 

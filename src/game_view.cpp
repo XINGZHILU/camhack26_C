@@ -82,7 +82,8 @@ void Game::render_view() {
     cam_pitch_ = rad((first_person ? 3.0 : 10.0) + jitter.x);
     cam_yaw_ = heading + rad(jitter.y);
     double aspect = double(width_) / std::max(height_, 1);
-    viewproj_ = render::mul(render::perspective(FOV, aspect, 0.3, 5e5), render::view_matrix(eye, cam_yaw_, cam_pitch_));
+    viewproj_ = render::mul(render::perspective(FOV, aspect, 0.3, 5e5, view_shift_),
+                            render::view_matrix(eye, cam_yaw_, cam_pitch_));
 
     target_.resize(width_, height_);
     target_.bind();

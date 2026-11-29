@@ -172,7 +172,7 @@ std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::s
     return std::make_unique<LocalSession>(cfg, laps, std::nullopt, mode, cup);
 }
 
-std::unique_ptr<Session> demo_session() { return local(100.0, 0.99, 3, "quick"); }
+std::unique_ptr<Session> demo_session(int cup) { return local(100.0, 0.99, 3, "gp", cup); }
 
 }  // namespace
 
@@ -249,10 +249,10 @@ int main(int argc, char** argv) {
             game = std::make_unique<Game>(std::move(session), false, nullptr, args.testing);
         } else {  // home screen over an AI race
             auto back_home = [&] {
-                g->set_session(demo_session(), true);
+                g->set_session(demo_session(g->home->cup()), true);
                 g->home->enabled = true;
             };
-            game = std::make_unique<Game>(demo_session(), true, back_home, args.testing);
+            game = std::make_unique<Game>(demo_session(args.cup - 1), true, back_home, args.testing);
             g = game.get();
             auto start = [&](const std::string& mode, const std::string& driver, const std::string& address, double c,
                              int laps, int cup) -> std::optional<std::string> {
@@ -282,6 +282,9 @@ int main(int argc, char** argv) {
             };
             game->home = std::make_unique<ui::HomeScreen>(start, args.name, !args.join.empty() ? args.join : !local_room(args.port).empty() ? local_room(args.port) : "127.0.0.1",
                                                           args.c, args.laps, args.cup - 1);
+            game->home->cup_changed = [&](int cup) {  // the demo race behind the menu follows the cup
+                if (g->demo) g->set_session(demo_session(cup), true);
+            };
         }
         // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,
         // LIGHTSPEED_SCREENSHOT="file.bmp[:frame]" saves that frame (default 180) and quits.
@@ -333,6 +336,12 @@ int main(int argc, char** argv) {
             glClearColor(0, 0, 0, 1);
             glClear(GL_COLOR_BUFFER_BIT);
             game->frame(std::min(dt, 0.25), letterbox(std::max(w, 1), std::max(h, 1)));
+            if (g && g->demo && g->home) {  // keep the demo inside the selected cup
+                const std::array<int, 4>& in = circuits::cups()[size_t(g->home->cup())].levels;
+                int idx = game->world->level ? game->world->level->index : -1;
+                if (std::find(in.begin(), in.end(), idx) == in.end())
+                    g->set_session(demo_session(g->home->cup()), true);
+            }
             if (!shot.empty() && frame == shot_frame) {
                 std::vector<unsigned char> px(size_t(w) * h * 4);
                 glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
