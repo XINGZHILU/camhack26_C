@@ -98,6 +98,7 @@ Car* World::add_player(const std::string& name, Colour colour) {
 
 void World::remove_player(Car* car) {
     hold.erase(car);
+    std::erase_if(photons, [car](const Photon& ph) { return ph.owner == car; });
     std::erase_if(players, [car](auto& p) { return p.get() == car; });
 }
 
