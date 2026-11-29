@@ -181,9 +181,10 @@ static std::string key_name(SDL_Keycode k) {
 
 void Game::handle_event(const SDL_Event& ev) {
     pads.handle_event(ev);
-    auto ui_pos = [this](int px, int py, int ww, int wh) {
-        double aspect = double(ww) / std::max(wh, 1);
-        return std::pair{(double(px) / ww - 0.5) * aspect, 0.5 - double(py) / wh};
+    auto ui_pos = [this](int px, int py, int ww, int wh) {  // window coords -> UI coords inside the letterbox
+        Viewport vp = letterbox(ww, wh);
+        double aspect = double(vp.w) / vp.h;
+        return std::pair{(double(px - vp.x) / vp.w - 0.5) * aspect, 0.5 - double(py - vp.y) / vp.h};
     };
     if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
         std::string k = key_name(ev.key.keysym.sym);
@@ -250,9 +251,11 @@ void Game::update(double dt) {
     sync_bodies();
 }
 
-void Game::frame(double dt, int width, int height) {
-    width_ = width;
-    height_ = height;
+void Game::frame(double dt, Viewport vp) {
+    width_ = vp.w;
+    height_ = vp.h;
+    vx_ = vp.x;
+    vy_ = vp.y;
     real_time_ += dt;
     fps_ += (1.0 / std::max(dt, 1e-4) - fps_) * 0.05;
     update(dt);

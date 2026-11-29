@@ -114,6 +114,7 @@ void Game::render_view() {
             glPolygonOffset(-1.0f * part.depth_offset, -4.0f * part.depth_offset);
         }
         world_prog_.set("particle_box", float(part.particle_box));
+        world_prog_.set("particle_height", float(part.particle_height));
         draw_object(mesh, render::identity(), part.particle_box > 0 ? part.air_velocity : ZERO, 0.0);
         glDisable(GL_POLYGON_OFFSET_FILL);
     }

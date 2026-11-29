@@ -31,6 +31,17 @@ struct Effects {
 inline constexpr double C_MIN = 30.0, C_MAX = 1000.0;
 inline constexpr double EVENT_TIME = 3.0;  // proper seconds that boost / barrier messages stay on screen
 inline constexpr double FOV = 100.0;       // horizontal field of view, degrees
+inline constexpr double ASPECT = 16.0 / 9.0;  // the game always renders at this shape
+
+// The largest ASPECT rectangle centred in a w x h surface; the rest is black bars.
+struct Viewport { int x, y, w, h; };
+inline Viewport letterbox(int w, int h) {
+    int vw = w, vh = int(w / ASPECT + 0.5);
+    if (vh > h) { vh = h; vw = int(h * ASPECT + 0.5); }
+    vw = vw < 1 ? 1 : vw;
+    vh = vh < 1 ? 1 : vh;
+    return {(w - vw) / 2, (h - vh) / 2, vw, vh};
+}
 
 class Game {
 public:
@@ -53,7 +64,7 @@ public:
     void go_home();
     void input(std::string key);
     void handle_event(const SDL_Event& ev);
-    void frame(double dt, int width, int height);  // simulate, render and draw the UI
+    void frame(double dt, Viewport vp);  // simulate, render and draw the UI into vp of the window
 
 private:
     struct Entity {
@@ -94,7 +105,7 @@ private:
     bool advanced_ = false;  // the session moved on this frame
     double wall_tau_ = -1.0;
     std::string last_hit_;
-    int width_ = 1280, height_ = 720;
+    int width_ = 1280, height_ = 720, vx_ = 0, vy_ = 0;
 
     void apply_level();
     void sync_bodies();
