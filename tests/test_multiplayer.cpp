@@ -55,13 +55,13 @@ TEST_CASE("lan addresses are IPv4 addresses other machines can reach") {
 TEST_CASE("room codes round-trip the host's address on the same network") {
     std::string code = room_code("172.20.1.95");
     CHECK(code.size() == 4);
-    CHECK(room_address(code, "172.20.3.4") == "172.20.1.95");
-    CHECK(room_address(code, "172.16.0.9") == "172.20.1.95");  // same /12
+    CHECK(room_address(code, "172.20.3.4") == "172.20.1.95:50505");
+    CHECK(room_address(code, "172.16.0.9") == "172.20.1.95:50505");  // same /12
     CHECK(room_code("192.168.1.42", 50611).ends_with(":50611"));
     CHECK(room_address(room_code("192.168.1.42", 50611), "192.168.1.7") == "192.168.1.42:50611");
     std::string lower = code;
     for (auto& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-    CHECK(room_address(lower, "172.20.3.4") == "172.20.1.95");
+    CHECK(room_address(lower, "172.20.3.4") == "172.20.1.95:50505");
     CHECK(room_address("0O1I", "10.0.0.1") == room_address("0011", "10.0.0.1"));
     for (std::string text : {"172.20.1.95", "example.org", "abc", "K7Q!", "K7QD:", "K7QD:x1", "ABCDE"})
         CHECK(!room_address(text, "172.20.3.4"));

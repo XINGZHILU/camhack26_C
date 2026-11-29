@@ -104,9 +104,10 @@ std::string room_code(const std::string& ipv4, int port) {
 
 std::optional<std::string> room_address(const std::string& code, const std::string& own_ipv4) {
     auto colon = code.find(':');
-    std::string room = code.substr(0, colon), port = colon == std::string::npos ? "" : code.substr(colon);
+    std::string room = code.substr(0, colon),
+                port = colon == std::string::npos ? ":" + std::to_string(DEFAULT_PORT) : code.substr(colon);
     if (room.size() != 4 || port == ":" ||
-        (port.size() && !std::all_of(port.begin() + 1, port.end(), [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)); })))
+        (!std::all_of(port.begin() + 1, port.end(), [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)); })))
         return std::nullopt;
     uint32_t low = 0;
     for (char ch : room) {

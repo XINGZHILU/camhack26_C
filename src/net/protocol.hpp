@@ -44,7 +44,7 @@ std::vector<std::string> lan_addresses();
 // is not DEFAULT_PORT. The joiner takes the other 12 bits from its own address, so a code works on any local
 // network of /12 or smaller (all of 172.16.0.0/12 and 192.168.0.0/16). room_code returns "" for non-IPv4 text.
 std::string room_code(const std::string& ipv4, int port = DEFAULT_PORT);
-// "K7QD[:PORT]" + the joiner's IPv4 -> "a.b.c.d[:PORT]"; nullopt if `code` is not a room code.
+// "K7QD[:PORT]" + the joiner's IPv4 -> "a.b.c.d:PORT" (DEFAULT_PORT if none); nullopt if not a room code.
 std::optional<std::string> room_address(const std::string& code, const std::string& own_ipv4);
 // Room code -> address via this machine's LAN address; any other text is returned unchanged.
 std::string resolve_room(const std::string& text);
