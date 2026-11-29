@@ -52,7 +52,7 @@ std::vector<std::string> lan_addresses() {
     if (getifaddrs(&list) == 0) {
         for (ifaddrs* a = list; a; a = a->ifa_next) {
             if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET) continue;
-            if (!(a->ifa_flags & IFF_UP) || (a->ifa_flags & IFF_LOOPBACK)) continue;
+            if (!(a->ifa_flags & IFF_UP) || !(a->ifa_flags & IFF_RUNNING) || (a->ifa_flags & IFF_LOOPBACK)) continue;
             char buf[INET_ADDRSTRLEN];
             if (!inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in*>(a->ifa_addr)->sin_addr, buf, sizeof buf)) continue;
             std::string name = a->ifa_name ? a->ifa_name : "";
