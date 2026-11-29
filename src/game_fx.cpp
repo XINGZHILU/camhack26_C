@@ -142,6 +142,8 @@ void Game::draw_ui() {
     if (paused) {
         pause_menu.info = pause_info(*session, level_);
         pause_menu.draw(draw_);
+    } else if (results_ && !(home && home->enabled)) {
+        ui::draw_results(draw_, *results_);
     } else {
         for (auto& [p, text] : threats_)
             draw_.text(text, p.first * aspect / 2, p.second / 2, 1.1, 0, 0, ui::rgb(1, 0.3, 0.2), ui::Font::Bold);

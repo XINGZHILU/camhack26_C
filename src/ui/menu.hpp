@@ -9,6 +9,10 @@
 
 #include "ui/draw.hpp"
 
+namespace ls {
+struct RaceView;
+}
+
 namespace ls::ui {
 
 inline constexpr double C_CHOICES[] = {100.0, 70.0, 50.0, 150.0};
@@ -110,5 +114,9 @@ private:
     PadNav nav_;
     Widgets widgets_;
 };
+
+// End-of-race leaderboard (results, youngest-driver bonus, cup / season points, what comes next),
+// drawn over the dimmed race in the style of the pause screen.
+void draw_results(Draw& d, const RaceView& v);
 
 }  // namespace ls::ui

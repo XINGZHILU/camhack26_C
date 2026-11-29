@@ -1,7 +1,9 @@
 #include "circuits/circuits.hpp"
 #include "ui/menu.hpp"
+#include "world/sim.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace ls::ui {
@@ -432,6 +434,110 @@ void PauseMenu::draw(Draw& d) {
         b->draw(d);
         y += 56 + 12;
     }
+}
+
+// ------------------------------------------------------------------ results / leaderboard
+// "3. Ada          12 pts" -> ("3", "Ada", "12 pts"); false if the line is not a points row.
+static bool points_row(const std::string& line, std::string& rank, std::string& name, std::string& pts) {
+    size_t dot = line.find(". ");
+    size_t p = line.rfind(" pts");
+    if (dot == std::string::npos || p == std::string::npos || p + 4 != line.size() || dot == 0) return false;
+    size_t num = line.find_last_not_of("0123456789-", p - 1);
+    if (num == std::string::npos || num <= dot) return false;
+    rank = line.substr(0, dot);
+    name = line.substr(dot + 2, num + 1 - (dot + 2));
+    name.erase(name.find_last_not_of(' ') + 1);
+    pts = line.substr(num + 1, p - num - 1) + " pts";
+    return !name.empty();
+}
+
+static std::string upper(std::string s) {
+    for (char& ch : s) ch = char(std::toupper(static_cast<unsigned char>(ch)));
+    return s;
+}
+
+void draw_results(Draw& d, const RaceView& v) {
+    // Same backdrop as the pause screen: the dimmed race, then the dark panel and the slash.
+    d.rect(d.left(), -0.5, d.right(), 0.5, hex(0x0E0F12, 0.55));
+    band(d, 58, 100, 100, 42, INK);
+    band(d, 55, 58, 42, 39, ORANGE);
+    band(d, 53.4, 54, 38, 37.4, hex(0xF2F3F5, 0.85));
+
+    size_t n = v.results.size();
+    bool compact = n > 5;  // online races can have up to 8 drivers
+    double row_h = compact ? 36 : 48, row_gap = compact ? 6 : 8, cup_h = compact ? 20 : 24;
+    size_t cup_rows = v.cup.empty() ? 0 : v.cup.size() - 1;
+    bool youngest = v.youngest && !v.youngest->empty();
+    double total = 68 + 12 + 22 + 24 + 17 + 8 + n * (row_h + row_gap) - (n ? row_gap : 0) + (youngest ? 14 + 20 : 0) +
+                   (v.cup.empty() ? 0 : 24 + 17 + 6 + cup_rows * cup_h) + 20 + 17;
+    double y = std::max(28.0, (DH - total) / 2);
+
+    d.label("RESULTS", X(COL_RIGHT), Y(y + 34), Font::BoldItalic, S(68), TEXT, 0.5, -0.01);
+    y += 68 + 12;
+    if (v.level) d.label(v.level->name, X(COL_RIGHT), Y(y + 11), Font::Body, S(18), MUTED, 0.5);
+    y += 22 + 24;
+
+    // Columns: position, driver, track clock (t), the driver's own clock (tau).
+    double pos_x = COL_LEFT + 30, name_x = COL_LEFT + 58, t_right = COL_RIGHT - 150, tau_right = COL_RIGHT - 26;
+    auto caption = [&](const std::string& s, double x, double ox) {
+        d.label(s, X(x), Y(y + 8.5), Font::Medium, S(13), MUTED, ox, 0.12);
+    };
+    caption("DRIVER", name_x, -0.5);
+    caption("TRACK CLOCK", t_right, 0.5);
+    caption("OWN CLOCK", tau_right, 0.5);
+    y += 17 + 8;
+
+    for (size_t i = 0; i < n; ++i) {
+        const ResultRow& r = v.results[i];
+        bool you = r.name == v.you;
+        double top = y, bottom = y + row_h, cy = Y(y + row_h / 2);
+        slant(d, X(COL_LEFT), Y(top), X(COL_RIGHT), Y(bottom), S(10), you ? GREY : PANEL);
+        if (you)  // orange edge on your own row
+            d.poly({{X(COL_LEFT + 10), Y(top)}, {X(COL_LEFT + 15), Y(top)}, {X(COL_LEFT + 5), Y(bottom)}, {X(COL_LEFT), Y(bottom)}},
+                   ORANGE);
+        d.label(std::to_string(i + 1), X(pos_x), cy, Font::Bold, S(compact ? 20 : 24), you || i == 0 ? ORANGE : TEXT, 0);
+        d.label(r.name, X(name_x), cy, Font::Bold, S(compact ? 17 : 20), TEXT);
+        if (r.wt) {
+            d.label(strf("%.1f s", *r.wt), X(t_right), cy, Font::Bold, S(compact ? 16 : 18), TEXT, 0.5);
+            d.label(r.pt ? strf("%.1f s", *r.pt) : "-", X(tau_right), cy, Font::Bold, S(compact ? 16 : 18), TEXT, 0.5);
+        } else {
+            d.label("DNF", X(t_right), cy, Font::Bold, S(compact ? 16 : 18), MUTED, 0.5, 0.1);
+            d.label("-", X(tau_right), cy, Font::Bold, S(compact ? 16 : 18), MUTED, 0.5);
+        }
+        y += row_h + row_gap;
+    }
+    if (n) y -= row_gap;
+
+    if (youngest) {
+        y += 14;
+        d.label(strf("Youngest driver (least proper time): %s  +%d points", v.youngest->c_str(), YOUTH_BONUS), X(COL_LEFT),
+                Y(y + 10), Font::Body, S(15), WARN);
+        y += 20;
+    }
+
+    // Cup / season points: the heading, then one row per driver.
+    if (!v.cup.empty()) {
+        y += 24;
+        bool champion = v.cup[0].find("CHAMPION") != std::string::npos;
+        d.label(upper(v.cup[0]), X(COL_LEFT), Y(y + 8.5), Font::Medium, S(14), champion ? ORANGE : MUTED, -0.5, 0.12);
+        y += 17 + 6;
+        for (size_t i = 1; i < v.cup.size(); ++i) {
+            std::string rank, name, pts;
+            double cy = Y(y + cup_h / 2);
+            if (points_row(v.cup[i], rank, name, pts)) {
+                bool you = name == v.you;
+                d.label(rank, X(pos_x), cy, Font::Bold, S(16), you ? ORANGE : MUTED, 0);
+                d.label(name, X(name_x), cy, Font::Body, S(16), TEXT);
+                d.label(pts, X(tau_right), cy, Font::Bold, S(16), you ? ORANGE : TEXT, 0.5);
+            } else {
+                d.label(v.cup[i], X(name_x), cy, Font::Body, S(16), TEXT);
+            }
+            y += cup_h;
+        }
+    }
+
+    y += 20;
+    d.label(upper(v.next), X(COL_LEFT), Y(y + 8.5), Font::Medium, S(14), MUTED, -0.5, 0.12);
 }
 
 }  // namespace ls::ui
