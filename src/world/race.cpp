@@ -256,6 +256,11 @@ RaceView LocalSession::race_view() {
     v.until = r.until;
     v.t = r.go ? w.t - *r.go : 0.0;
     v.tau = p->tau - (r.tau0.count(p) ? r.tau0[p] : p->tau);
+    for (const RaceResult& res : r.results)  // finished: the clocks stop at the line
+        if (res.car == p && res.wt && res.pt) {
+            v.t = *res.wt;
+            v.tau = *res.pt;
+        }
     v.last_lap = p->lap->last;
     v.you = p->kind;
     v.cup = cup_lines();
