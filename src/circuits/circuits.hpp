@@ -27,6 +27,13 @@ Level starlight_summit();
 Level rainbow_road();
 
 const std::vector<Level>& levels();
+
+// A Grand Prix: four levels raced in order.
+struct Cup {
+    std::string name;
+    std::array<int, 4> levels;
+};
+const std::vector<Cup>& cups();
 // A random level for the next round; never the same one twice in a row.
 const Level& random_level(std::mt19937_64& rng, const Level* current = nullptr);
 

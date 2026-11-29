@@ -367,9 +367,10 @@ public:
 class LocalSession : public Session {
 public:
     explicit LocalSession(const Config& cfg = {}, int laps = 2, std::optional<unsigned> seed = {},
-                          std::string mode = "quick");
+                          std::string mode = "quick", int cup = 0);
     std::mt19937_64 rng;
     std::string mode;
+    int cup;                               // index into circuits::cups()
     std::vector<const Level*> cup_levels;  // Grand Prix order
     int round = 1;
     std::map<Car*, int> points;

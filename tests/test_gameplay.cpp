@@ -90,6 +90,22 @@ TEST_CASE("AI racers lap every level", "[gameplay]") {
     }
 }
 
+TEST_CASE("Grand Prix races its cup in order", "[cup]") {
+    LocalSession s(Config{}, 1, 3u, "gp", 2);
+    const circuits::Cup& cup = circuits::cups()[2];
+    REQUIRE(s.cup_levels.size() == 4);
+    for (int i = 0; i < 4; ++i) CHECK(s.cup_levels[size_t(i)]->index == cup.levels[size_t(i)]);
+    CHECK(s.world().level == s.cup_levels[0]);
+    CHECK(s.cup_lines()[0] == "DOPPLER CUP  race 1/4");
+    for (int round = 2; round <= 4; ++round) {
+        s.next_round();
+        CHECK(s.world().level->index == cup.levels[size_t(round - 1)]);
+    }
+    s.next_round();  // the next cup
+    CHECK(s.cup == 3);
+    CHECK(s.world().level->index == circuits::cups()[3].levels[0]);
+}
+
 TEST_CASE("single player rounds change level", "[gameplay]") {
     LocalSession s(Config{}, 1, 2u);
     World& w = s.world();

@@ -72,6 +72,53 @@ TEST_CASE("random level never repeats", "[track]") {
     CHECK(int(seen.size()) == int(circuits::levels().size()));
 }
 
+TEST_CASE("sixteen levels in four cups of four", "[track]") {
+    const auto& lv = circuits::levels();
+    REQUIRE(lv.size() == 16);
+    for (size_t i = 0; i < lv.size(); ++i) CHECK(lv[i].index == int(i));
+    REQUIRE(circuits::cups().size() == 4);
+    std::set<int> all;
+    for (const circuits::Cup& cup : circuits::cups()) {
+        std::set<int> mine(cup.levels.begin(), cup.levels.end());
+        CHECK(mine.size() == 4);
+        all.insert(mine.begin(), mine.end());
+    }
+    CHECK(all.size() == 16);
+}
+
+TEST_CASE("new levels have branches and gradients", "[track]") {
+    for (const Level& lv : circuits::levels()) {
+        INFO(lv.name);
+        const Track& tr = lv.track();
+        if (lv.index >= 3) CHECK(!tr.branches.empty());
+        double lo = 1e9, hi = -1e9;
+        for (double s = 0.0; s < tr.length; s += 5.0) {
+            Vec3 p = tr.point(s);
+            double h = tr.height(p.x, p.z);
+            REQUIRE(std::isfinite(h));
+            lo = std::min(lo, h);
+            hi = std::max(hi, h);
+        }
+        if (lv.index >= 3) CHECK(hi - lo > 3.0);
+        for (int k = 0; k < int(tr.branches.size()); ++k) {
+            const Branch& b = tr.branches[size_t(k)];
+            const Track& path = *b.path;
+            CHECK(vlen(vsub(path.point(0.0), tr.point(b.s0))) < 1.0);       // leaves the main road
+            CHECK(vlen(vsub(path.point(b.len), tr.point(b.s1))) < 1.0);     // and rejoins it
+            CHECK(b.len < pymod(b.s1 - b.s0, tr.length));                  // a shortcut
+            for (double f : {0.3, 0.5, 0.7}) {
+                Vec3 p = path.point(f * b.len, 2.0);
+                Projection pr = tr.project_near(p.x, p.z, -1);
+                CHECK(pr.route == k);
+                CHECK(std::abs(pr.lateral - 2.0) < 0.5);
+                CHECK(tr.wall_of(pr) == path.wall);
+                double span = pymod(b.s1 - b.s0, tr.length), along = pymod(pr.s - b.s0, tr.length);
+                CHECK(std::abs(along - f * span) < 5.0);  // laps measure progress on the main loop
+            }
+        }
+    }
+}
+
 TEST_CASE("time dilation, speed limit and laps", "[world]") {
     World w;
     double c = w.cfg->c;

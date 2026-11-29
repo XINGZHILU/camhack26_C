@@ -14,6 +14,14 @@ const std::vector<Level>& levels() {
     return all;
 }
 
+const std::vector<Cup>& cups() {
+    static const std::vector<Cup> v{{"Photon Cup", {0, 1, 2, 3}},
+                                    {"Lorentz Cup", {4, 5, 6, 7}},
+                                    {"Doppler Cup", {8, 9, 10, 11}},
+                                    {"Event Horizon Cup", {12, 13, 14, 15}}};
+    return v;
+}
+
 const Level& random_level(std::mt19937_64& rng, const Level* current) {
     const auto& all = levels();
     std::vector<const Level*> pool;
