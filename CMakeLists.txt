@@ -22,6 +22,9 @@ add_library(lightspeed_core STATIC
   src/physics/relativity.cpp
   src/world/track.cpp
   src/world/sim.cpp
+  src/world/motion.cpp
+  src/world/world.cpp
+  src/world/race.cpp
   src/circuits/base.cpp
   src/circuits/circuits.cpp
   src/circuits/meadow_speedway.cpp
