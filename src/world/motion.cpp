@@ -65,15 +65,16 @@ void Slider::update(double t) {
 bool on_track(Body& body, const Track& track, double margin) {
     Projection p = track.project_near(body.pos.x, body.pos.z, body.seg);
     body.seg = p.seg;
-    return std::abs(p.lateral) <= track.half_width + margin;
+    return std::abs(p.lateral) <= track.half_width_of(p) + margin;
 }
 
-// Height of a car after a substep.  The vertical motion is a game rule (Newtonian gravity)
-// applied per second of the car's proper time, with vy measured in the car's own frame, so
-// at high gamma a jump lasts longer and goes further in the track frame.
+// Height of a car after a substep.  Gravity pulls with g per second of track (Earth) time, as
+// it would on a real road; vy is kept in the car's own frame (vertical speed = vy / gamma), so
+// per second of the car's clock the pull is g gamma^2.  A car only leaves the road where the
+// surface falls away faster than that, i.e. over a ramp or a sharp crest.
 static double vertical(Car& car, double h, double ground, double y0) {
-    double dtau = h / rel::gamma(car.speed, car.cfg->c);
-    double g = car.cfg->gravity, y = ground;
+    double gam = rel::gamma(car.speed, car.cfg->c), dtau = h / gam;
+    double g = car.cfg->gravity * gam * gam, y = ground;  // per second of proper time
     if (!car.air) {
         double vy_road = clampd((ground - y0) / dtau, -25.0, 25.0);  // the suspension caps the kick
         if (vy_road < car.vy - g * dtau && car.vy > 2.0) {             // launched over a crest
@@ -85,6 +86,7 @@ static double vertical(Car& car, double h, double ground, double y0) {
     }
     if (car.air) {
         car.vy -= g * dtau;
+        car.compose();  // caps the fall below c before the car moves
         y = y0 + car.vy * dtau;
         car.airtime = {car.airtime.first + dtau, car.airtime.second + h};
         if (y <= ground) {  // touchdown
@@ -111,12 +113,12 @@ void move_body(Body& body, double h, const Track& track, bool grip) {
     Projection pr = track.project_near(x, z, body.seg);
     body.seg = pr.seg;
     double s = pr.s, lat = pr.lateral;
-    double lim = track.wall - body.radius;
+    double lim = track.wall_of(pr) - body.radius;
     if (std::abs(lat) > lim) {
         // Barrier: infinitely heavy and at rest in S.  The normal component is reversed and
         // reduced; the result stays slower than light because no component grows.
         double side = lat > 0.0 ? 1.0 : -1.0;
-        Vec3 r = track.right(s);
+        Vec3 r = track.right_of(pr);
         double over = (std::abs(lat) - lim) * side;
         body.pos = {x - r.x * over, body.pos.y, z - r.z * over};
         Vec3 n{-side * r.x, 0.0, -side * r.z};  // back towards the track
@@ -134,7 +136,7 @@ void move_body(Body& body, double h, const Track& track, bool grip) {
     bool air = body.airborne();
     if (body.pos.y < floor || !car || !air) body.pos.y = (body.pos.y < floor || !air) ? floor : body.pos.y;
     if (car) {
-        int pad = (!track.pads.empty() && !car->air) ? track.pad_at(s, lat) : -1;
+        int pad = (!track.pads.empty() && !car->air && pr.route < 0) ? track.pad_at(s, lat) : -1;
         if (pad >= 0 && pad != car->on_pad && car->speed > 0.0) car->boost_pad();
         car->on_pad = pad;
     }

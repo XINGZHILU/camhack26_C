@@ -147,7 +147,25 @@ void Game::input(std::string key) {
         auto it = PAD_KEYS.find(key);
         key = key == "pad a" && lobby ? "enter" : it != PAD_KEYS.end() ? it->second : key;  // online lobby: ready
     }
-    if (demo) return;
+    if (key == "t") {
+        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
+            demo = !demo;
+            if (demo) first_person = false;
+            update_hud();
+            return;
+        }
+    }
+    if (demo) {
+        if (key == "[" || key == "]") {
+            if (auto* local = dynamic_cast<LocalSession*>(session.get())) {
+                local->switch_map(key == "[" ? -1 : 1);
+                apply_level();
+                sync_bodies();
+                update_hud();
+            }
+        }
+        return;
+    }
     if (key == "r") {
         fx.relativistic = !fx.relativistic;
     } else if (key == "v") {
@@ -278,6 +296,10 @@ void Game::frame(double dt, Viewport vp) {
     real_time_ += dt;
     fps_ += (1.0 / std::max(dt, 1e-4) - fps_) * 0.05;
     update(dt);
+    // On the home screen the race is seen through the left of the slash: shift the picture so the car sits
+    // there, easing back to the centre when a race starts.
+    double shift_target = home && home->enabled ? -0.15 : 0.0;
+    view_shift_ += (shift_target - view_shift_) * (frame_ == 0 ? 1.0 : std::min(1.0, dt * 4.0));
     render_view();
     render_effects(std::min(dt, 0.05));
     double c = world->cfg->c, sp = vlen(obs_vel_);

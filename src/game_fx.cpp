@@ -4,10 +4,28 @@
 
 #include "game.hpp"
 #include "ui/icons.hpp"
+#include "net/client.hpp"
 
 namespace ls {
 
 using render::model_matrix;
+
+// What the pause screen shows about the current race.
+static ui::PauseInfo pause_info(Session& session, const Level* level) {
+    RaceView v = session.race_view();
+    ui::PauseInfo info;
+    info.track = level ? level->name : "";
+    info.stats = v.entered && (v.state == COUNTDOWN || v.state == RACING);
+    info.lap = v.finished ? "DONE" : ui::strf("%d / %d", v.lap, v.laps);
+    info.position = v.position ? ui::strf("%d / %d", *v.position, v.count) : "-";
+    double t = std::max(0.0, v.tau);  // race time on your own clock
+    info.time = ui::strf("%d:%06.3f", int(t / 60), std::fmod(t, 60.0));
+    if (auto* net = dynamic_cast<net::NetSession*>(&session)) {  // hosting: "room code K7QD"
+        const std::string prefix = "room code ";
+        if (net->invite.rfind(prefix, 0) == 0) info.room = net->invite.substr(prefix.size());
+    }
+    return info;
+}
 
 void Game::render_effects(double dt) {
     World& w = *world;
@@ -121,10 +139,14 @@ void Game::draw_ui() {
         auto s = screen(vadd(obs_, lab.rel));
         if (!s) continue;
         double dist = vlen(lab.rel);
-        draw_.text(lab.text, s->first * aspect / 2, s->second / 2, std::min(60.0, 1.5 * dist) / (dist * view_h), 0, 0, lab.col);
+        draw_.text(lab.text, s->first * aspect / 2, s->second / 2, std::min(60.0, 1.5 * dist) / (dist * view_h), 0, 0, lab.col,
+                   ui::Font::Bold);
     }
     if (paused) {
+        pause_menu.info = pause_info(*session, level_);
         pause_menu.draw(draw_);
+    } else if (results_ && !(home && home->enabled)) {
+        ui::draw_results(draw_, *results_);
     } else {
         for (const Threat& tr : threats_)  // warning icon at the spot where it appears
             ui::threat_marker(draw_, tr.at.first * aspect / 2, tr.at.second / 2, tr.t_hit, tr.looks_far, real_time_);

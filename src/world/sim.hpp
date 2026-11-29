@@ -50,7 +50,7 @@ struct Config {
     double armour_time = 6.0;      // Rest-Mass Armour duration (proper seconds) ...
     double armour_factor = 8.0;    // ... and how much heavier the car gets
     double photon_energy = 1500.0; // Photon Blast energy in the shooter's rest frame
-    double gravity = 35.0;         // downward acceleration per second of proper time
+    double gravity = 35.0;         // downward acceleration in the track frame
     double shard_rapidity = 0.06;  // each rapidity shard raises the limiter by this rapidity
     int max_shards = 8;
     double history_span = 240.0;   // world seconds of world-line history kept for light delay
@@ -123,6 +123,7 @@ public:
     Colour colour;
     std::unique_ptr<LapTracker> lap;
     double target = 0.0, speed = 0.0, throttle = 0.0, steer = 0.0;
+    unsigned routes() const;
     int on_pad = -1;
     std::optional<std::array<double, 4>> boost;     // (before, kick, after, tau)
     std::optional<std::array<double, 3>> wall_hit;  // (before, after, tau)
@@ -366,9 +367,10 @@ public:
 class LocalSession : public Session {
 public:
     explicit LocalSession(const Config& cfg = {}, int laps = 2, std::optional<unsigned> seed = {},
-                          std::string mode = "quick");
+                          std::string mode = "quick", int cup = 0);
     std::mt19937_64 rng;
     std::string mode;
+    int cup;                               // index into circuits::cups()
     std::vector<const Level*> cup_levels;  // Grand Prix order
     int round = 1;
     std::map<Car*, int> points;
@@ -379,6 +381,7 @@ public:
     World& world() override { return *world_; }
     Car* player() override { return world_->player; }
     void next_round();
+    void switch_map(int direction);
     void advance(double real_dt, double throttle, double steer) override;
     std::vector<std::string> cup_lines() const;
     RaceView race_view() override;

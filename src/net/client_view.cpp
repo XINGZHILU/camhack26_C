@@ -102,17 +102,22 @@ RaceView NetSession::race_view() {
     if (auto it = std::find(ord.begin(), ord.end(), id); it != ord.end()) v.position = int(it - ord.begin()) + 1;
     v.count = int(race.value("entrants", json::array()).size());
     v.entered = entered;
+    std::optional<double> my_wt, my_pt;
     for (auto& r : race.value("results", json::array())) {
         std::optional<double> wt, pt;
         if (r[2].is_number()) wt = r[2].get<double>();
         if (r[3].is_number()) pt = r[3].get<double>();
-        if (r[0].get<int>() == id && wt) v.finished = true;
+        if (r[0].get<int>() == id && wt) {
+            v.finished = true;
+            my_wt = wt;
+            my_pt = pt;
+        }
         v.results.push_back({r[1].get<std::string>(), wt, pt});
     }
     v.now = w.t;
     v.until = race.value("until", 0.0);
-    v.t = go ? w.t - *go : 0.0;
-    v.tau = go ? p.tau - tau_at_go() : 0.0;
+    v.t = my_wt ? *my_wt : go ? w.t - *go : 0.0;  // finished: the clocks stop at the line
+    v.tau = my_pt ? *my_pt : go ? p.tau - tau_at_go() : 0.0;
     v.last_lap = last_lap;
     v.you = p.kind;
     std::snprintf(buf, sizeof buf, "%zu player(s), inputs confirmed after ~%.0f ms", names.size(), lag);

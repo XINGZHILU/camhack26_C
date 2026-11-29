@@ -12,6 +12,7 @@ const Track& Level::track() const {
             double s = pymod(p.frac * t->length, t->length);
             t->pads.push_back({s, s + 14.0, p.lateral - 3.5, p.lateral + 3.5});
         }
+        for (const BranchSpec& b : branches) t->add_branch(b.frac0 * t->length, b.frac1 * t->length, b.via, b.width);
         apply_terrain(*t, hills, ramps);
         track_ = t;
     }

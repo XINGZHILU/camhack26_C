@@ -124,9 +124,15 @@ void Game::update_hud() {
         s.limiter = p->top_speed() / cfg.c;
     }
     auto [big, small] = session->banner();
+    // The leaderboard has its own screen (ui::draw_results) instead of the banner's text box.
+    results_.reset();
+    if (!demo && view.state == RESULTS) {
+        results_ = view;
+        small.clear();
+    }
     hud.banner(big, small);
     std::vector<std::string> help;
-    if (show_help) {
+    if (show_help && !demo) {
         help.push_back(session->help);
         if (pads.connected()) {
             const auto& h = pad_names(pads);
@@ -148,19 +154,30 @@ void Game::update_hud() {
                         {"4", "Doppler", fx.doppler, !rel || !opt},
                         {"5", "beaming", fx.beaming, !rel || !opt}}};
         hud.help.text = join(help);
-        hud.icon_key = show_help;
+        hud.icon_key = show_help && !demo;
         return;
     }
     auto on = [](bool f) { return f ? "ON " : "off"; };
     auto na = [](bool used) { return used ? " " : "*"; };
-    std::vector<std::string> legend = {
-        strf("[R] %s   [V] %s   [C] camera %s person   [M] music %s [N] sound %s",
-             fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
-             fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd",
-             on(music_on), on(sound_on)),
-        strf("[1] contraction %s [2] simultaneity %s%s[3] aberration %s%s[4] Doppler %s%s[5] beaming %s%s  * = no effect in this view",
-             on(fx.contraction), on(fx.simultaneity), na(!fx.optical), on(fx.aberration), na(fx.optical), on(fx.doppler),
-             na(fx.optical), on(fx.beaming), na(fx.optical))};
+    std::vector<std::string> legend;
+    if (demo) {
+        legend.push_back("AUTOPILOT DRIVING - T resumes control; [ / ] switch map");
+        legend.push_back(
+            strf("%s | %s | contraction %s | simultaneity %s | aberration %s | Doppler %s | beaming %s",
+                 fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
+                 fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", on(fx.contraction),
+                 on(fx.simultaneity), on(fx.aberration), on(fx.doppler), on(fx.beaming)));
+    } else {
+        legend.push_back(
+            strf("[R] %s   [V] %s   [C] camera %s person   [M] music %s [N] sound %s",
+                 fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
+                 fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd",
+                 on(music_on), on(sound_on)));
+        legend.push_back(
+            strf("[1] contraction %s [2] simultaneity %s%s[3] aberration %s%s[4] Doppler %s%s[5] beaming %s%s  * = no effect in this view",
+                 on(fx.contraction), on(fx.simultaneity), na(!fx.optical), on(fx.aberration), na(fx.optical), on(fx.doppler),
+                 na(fx.optical), on(fx.beaming), na(fx.optical)));
+    }
     for (auto& l : help) legend.push_back(l);
     hud.legend.text = join(legend);
 }

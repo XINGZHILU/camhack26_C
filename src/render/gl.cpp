@@ -41,12 +41,13 @@ Mat4 mul(const Mat4& a, const Mat4& b) {
     return r;
 }
 
-Mat4 perspective(double hfov_deg, double aspect, double n, double f) {
+Mat4 perspective(double hfov_deg, double aspect, double n, double f, double shift_x) {
     double t = std::tan(hfov_deg * M_PI / 360.0);
     Mat4 m{};
     m[0] = float(1.0 / t);
     m[5] = float(aspect / t);
     m[10] = float(-(f + n) / (f - n));
+    m[8] = float(-2.0 * shift_x);  // x_ndc += 2 shift_x (clip x gains 2 shift_x * w, w = -z)
     m[11] = -1.0f;
     m[14] = float(-2.0 * f * n / (f - n));
     return m;

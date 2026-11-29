@@ -112,6 +112,7 @@ private:
     std::mt19937_64 rng_{3};
     Vec3 obs_{}, obs_vel_{};
     double cam_yaw_ = 0.0, cam_pitch_ = 0.0;
+    double view_shift_ = 0.0;  // lens shift of the 3D view (screen widths); left of the home screen's panel
     render::Mat4 viewproj_ = render::identity();
     std::array<float, 3> glare_a_{}, glare_b_{}, glare_col_b_{1.0f, 0.9f, 0.7f};
     bool advanced_ = false;  // the session moved on this frame
@@ -123,6 +124,7 @@ private:
     ui::JumpCard flight_;
     Vec3 jump_last_{};
     double landed_at_ = -1e9;
+    std::optional<RaceView> results_;  // set while the end-of-race leaderboard is up
     int width_ = 1280, height_ = 720, vx_ = 0, vy_ = 0;
     std::unique_ptr<audio::Device> audio_;  // empty without an audio device
     std::vector<audio::SfxEvent> sfx_queue_;  // played at the end of the frame

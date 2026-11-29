@@ -123,6 +123,30 @@ void decor_city(MeshBuilder& mb, const Track& tr, const Theme&, std::mt19937_64&
         }
 }
 
+void decor_space(MeshBuilder& mb, const Track& tr, const Theme&, std::mt19937_64& rng) {
+    const RGB3 glow[5] = {{1.0, 0.3, 0.3}, {1.0, 0.8, 0.2}, {0.3, 1.0, 0.5}, {0.3, 0.6, 1.0}, {0.8, 0.4, 1.0}};
+    auto [bx0, bx1, bz0, bz1] = tr.bbox;
+    double cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, R = std::max(bx1 - bx0, bz1 - bz0) / 2;
+    for (int k = 0; k < 9; ++k) {  // planets far beyond the road
+        double a = 2 * M_PI * (k + uniform(rng, 0, 0.6)) / 9, d = R + uniform(rng, 500, 1400), r = uniform(rng, 50, 160);
+        RGB3 c = tint(glow[k % 5], uniform(rng, 0.5, 0.9));
+        RGBA band = rgba(tint(c, 0.6));
+        mb.sphere({cx + d * std::cos(a), uniform(rng, 150, 600), cz + d * std::sin(a)}, r,
+                  [&](int, int j) { return j % 3 == 1 ? band : rgba(c); });
+    }
+    for (int n = 0; n < 260; ++n) {  // drifting asteroids and glowing star blocks around the course
+        double x = uniform(rng, bx0 - 300, bx1 + 300), z = uniform(rng, bz0 - 300, bz1 + 300);
+        double sz = uniform(rng, 4, 18);
+        if (!is_free(tr, x, z, 10.0 + sz)) continue;
+        double y = uniform(rng, sz, 90);
+        if (uniform(rng, 0, 1) < 0.25)
+            mb.box({x, y, z}, {sz * 0.4, sz * 0.4, sz * 0.4}, rgba(glow[randint(rng, 0, 4)], GLOW), 1, uniform(rng, 0, 6.3));
+        else
+            mb.box({x, y, z}, {sz, sz * 0.7, sz * 0.9}, rgba(tint({0.25, 0.22, 0.30}, uniform(rng, 0.7, 1.3))), 3,
+                   uniform(rng, 0, 6.3));
+    }
+}
+
 MeshBuilder car_mesh(RGB3 body) {
     MeshBuilder b;
     RGBA col = rgba(body), dark = rgba(tint(body, 0.55));
