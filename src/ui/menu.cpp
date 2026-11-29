@@ -70,8 +70,8 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
     name_ = {name.substr(0, 16), 0.06 + 0.16, 0.15, 0.32, 0.045, 16};
     const char* modes[4][3] = {{"GRAND PRIX", "gp", "3 races, one per level, points + youngest-driver bonus"},
                                 {"QUICK RACE", "quick", "endless races on random levels vs 3 AI drivers"},
-                                {"HOST ONLINE RACE", "host", "start a server here; friends join your IP"},
-                                {"JOIN ONLINE RACE", "join", "connect to the address below"}};
+                                {"HOST ONLINE RACE", "host", "start a server here; friends enter your room code"},
+                                {"JOIN ONLINE RACE", "join", "enter the host's room code (or IP) below"}};
     double y = 0.07;
     for (int i = 0; i < 4; ++i) {
         std::string mode = modes[i][1];
@@ -156,7 +156,7 @@ void HomeScreen::draw(Draw& d, double time) {
         modes_[i].draw(d);
         d.text(tips_[i], 0.06, modes_[i].y, 0.6, -0.5, 0, rgb(0.75, 0.75, 0.85));
     }
-    d.text("server", -0.13, address_.y, 0.8, 0.5, 0, WHITE);
+    d.text("room / IP", -0.13, address_.y, 0.8, 0.5, 0, WHITE);
     address_.draw(d, caret);
     c_button_.draw(d);
     lap_button_.draw(d);

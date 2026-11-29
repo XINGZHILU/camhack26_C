@@ -144,7 +144,16 @@ void Server::serve(const std::string& host, int port_) {
     port = acc.local_endpoint().port();
     std::printf("Lightspeed Racing server on %s:%d: c = %g u/s, %d laps per round\n", host.c_str(), port.load(),
                 world->cfg->c, race->laps);
-    std::printf("Players on this network can join with:  lightspeed --join <this machine's IP>:%d\n", port.load());
+    std::vector<std::string> ips;  // addresses other machines can reach this listener on
+    if (ep.address().is_unspecified())
+        ips = lan_addresses();
+    else if (!ep.address().is_loopback())
+        ips = {ep.address().to_string()};
+    if (ips.empty())
+        std::printf("No network address: only this machine can join (127.0.0.1:%d)\n", port.load());
+    else
+        std::printf("Room code: %s  (players on this network can also join with  lightspeed --join %s:%d)\n",
+                    room_code(ips[0], port.load()).c_str(), ips[0].c_str(), port.load());
     std::fflush(stdout);
     accept_loop(*this, acc);
     // Fixed 60 Hz steps, caught up if a wake-up ran late; skip ahead after a stall.

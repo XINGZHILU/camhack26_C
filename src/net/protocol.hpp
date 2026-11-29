@@ -16,6 +16,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +40,14 @@ std::pair<std::string, int> parse_address(const std::string& text, int default_p
 // This machine's IPv4 addresses that other computers on the local network can reach (no loopback or
 // link-local), Wi-Fi/Ethernet interfaces first.
 std::vector<std::string> lan_addresses();
+// Room codes: 4 base32 characters for the low 20 bits of the host's IPv4 address, plus ":PORT" when the port
+// is not DEFAULT_PORT. The joiner takes the other 12 bits from its own address, so a code works on any local
+// network of /12 or smaller (all of 172.16.0.0/12 and 192.168.0.0/16). room_code returns "" for non-IPv4 text.
+std::string room_code(const std::string& ipv4, int port = DEFAULT_PORT);
+// "K7QD[:PORT]" + the joiner's IPv4 -> "a.b.c.d[:PORT]"; nullopt if `code` is not a room code.
+std::optional<std::string> room_address(const std::string& code, const std::string& own_ipv4);
+// Room code -> address via this machine's LAN address; any other text is returned unchanged.
+std::string resolve_room(const std::string& text);
 
 json config_to_json(const Config& cfg);
 Config config_from_json(const json& j);

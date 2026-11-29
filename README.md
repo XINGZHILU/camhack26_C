@@ -30,6 +30,7 @@ The client uses an OpenGL 3.3 core context (4.1 on macOS); it is tested on macOS
 ./build/lightspeed --testing            # original HUD with the full physics panel
 ./build/lightspeed --host               # start a server here and join it
 ./build/lightspeed --join HOST[:PORT]   # join a server
+./build/lightspeed --join K7QD          # join by room code (shown in the host's lobby; same Wi-Fi)
 ./build/lightspeed_server --port 50505  # headless server
 ```
 

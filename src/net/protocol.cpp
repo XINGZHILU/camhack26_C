@@ -1,6 +1,10 @@
 #include "net/protocol.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <stdexcept>
 
 #ifdef _WIN32
@@ -67,6 +71,62 @@ std::vector<std::string> lan_addresses() {
     for (auto& [rank, ip] : found)
         if (reachable(ip) && std::find(out.begin(), out.end(), ip) == out.end()) out.push_back(ip);
     return out;
+}
+
+static const char ROOM_ALPHABET[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // Crockford base32
+
+static int room_digit(char ch) {
+    ch = char(std::toupper(static_cast<unsigned char>(ch)));
+    if (ch == 'O') ch = '0';
+    if (ch == 'I' || ch == 'L') ch = '1';
+    const char* p = ch ? std::strchr(ROOM_ALPHABET, ch) : nullptr;
+    return p ? int(p - ROOM_ALPHABET) : -1;
+}
+
+static std::optional<uint32_t> parse_ipv4(const std::string& s) {
+    unsigned b[4];
+    char extra;
+    if (s.empty() || !std::isdigit(static_cast<unsigned char>(s[0])) ||
+        std::sscanf(s.c_str(), "%u.%u.%u.%u%c", &b[0], &b[1], &b[2], &b[3], &extra) != 4)
+        return std::nullopt;
+    for (unsigned x : b)
+        if (x > 255) return std::nullopt;
+    return (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3];
+}
+
+std::string room_code(const std::string& ipv4, int port) {
+    auto ip = parse_ipv4(ipv4);
+    if (!ip) return "";
+    std::string code;
+    for (int shift = 15; shift >= 0; shift -= 5) code += ROOM_ALPHABET[(*ip >> shift) & 31];
+    return port == DEFAULT_PORT ? code : code + ":" + std::to_string(port);
+}
+
+std::optional<std::string> room_address(const std::string& code, const std::string& own_ipv4) {
+    auto colon = code.find(':');
+    std::string room = code.substr(0, colon), port = colon == std::string::npos ? "" : code.substr(colon);
+    if (room.size() != 4 || port == ":" ||
+        (port.size() && !std::all_of(port.begin() + 1, port.end(), [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)); })))
+        return std::nullopt;
+    uint32_t low = 0;
+    for (char ch : room) {
+        int d = room_digit(ch);
+        if (d < 0) return std::nullopt;
+        low = low << 5 | uint32_t(d);
+    }
+    auto own = parse_ipv4(own_ipv4);
+    if (!own) return std::nullopt;
+    uint32_t ip = (*own & ~0xFFFFFu) | low;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%u.%u.%u.%u", ip >> 24, ip >> 16 & 255, ip >> 8 & 255, ip & 255);
+    return buf + port;
+}
+
+std::string resolve_room(const std::string& text) {
+    if (!room_address(text, "0.0.0.0")) return text;
+    auto ips = lan_addresses();
+    if (ips.empty()) throw std::runtime_error("room codes need a Wi-Fi or network connection");
+    return *room_address(text, ips[0]);
 }
 
 #define LS_CONFIG_FIELDS(X)                                                                                      \

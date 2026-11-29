@@ -34,7 +34,7 @@ struct Args {
 };
 
 const char* USAGE =
-    "usage: lightspeed [--c C] [--max-beta B] [--host] [--join HOST[:PORT]] [--name NAME]\n"
+    "usage: lightspeed [--c C] [--max-beta B] [--host] [--join CODE|HOST[:PORT]] [--name NAME]\n"
     "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing]\n\n"
     "Lightspeed Racing - special relativity at 100 u/s\n\n"
     "  --c C              speed of light in units/s (default 100)\n"
@@ -44,7 +44,8 @@ const char* USAGE =
     "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n\n"
     "multiplayer:\n"
     "  --host             start a race server here and join it\n"
-    "  --join HOST[:PORT] join a race server\n"
+    "  --join CODE|HOST[:PORT]\n"
+    "                     join a race server by room code (same network) or address\n"
     "  --name NAME        your driver name\n"
     "  --port PORT        server port (default 50505)\n";
 
@@ -145,10 +146,17 @@ std::unique_ptr<Session> connect(const std::string& host, int port, const std::s
     }
 }
 
-// The home screen's default server: this machine's Wi-Fi/LAN IPv4 address, so a host can read it off.
-std::string local_address() {
+// This machine's room code (from its Wi-Fi/LAN IPv4 address); "" without a network.
+std::string local_room(int port) {
     auto ips = net::lan_addresses();
-    return ips.empty() ? "127.0.0.1" : ips[0];
+    return ips.empty() ? "" : net::room_code(ips[0], port);
+}
+
+std::unique_ptr<Session> host_session(const Args& a, const std::string& name) {
+    auto s = connect("127.0.0.1", a.port, name, 10.0);
+    std::string room = local_room(a.port);
+    static_cast<net::NetSession&>(*s).invite = room.empty() ? "" : "room code " + room;
+    return s;
 }
 
 std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode) {
@@ -169,9 +177,9 @@ int main(int argc, char** argv) {
         try {
             if (args.host) {
                 start_server(args);
-                session = connect("127.0.0.1", args.port, args.name, 10.0);
+                session = host_session(args, args.name);
             } else if (!args.join.empty()) {
-                auto [h, p] = net::parse_address(args.join, args.port);
+                auto [h, p] = net::parse_address(net::resolve_room(args.join), args.port);
                 session = connect(h, p, args.name);
             } else {
                 session = local(args.c, args.max_beta, args.laps, args.race);
@@ -236,9 +244,9 @@ int main(int argc, char** argv) {
                             start_server(args);
                             server_started = true;
                         }
-                        s = connect("127.0.0.1", args.port, driver, 10.0);
+                        s = host_session(args, driver);
                     } else {
-                        auto [h, p] = net::parse_address(address.empty() ? "127.0.0.1" : address, args.port);
+                        auto [h, p] = net::parse_address(address.empty() ? "127.0.0.1" : net::resolve_room(address), args.port);
                         s = connect(h, p, driver);
                     }
                 } catch (const std::exception& e) {
@@ -248,7 +256,7 @@ int main(int argc, char** argv) {
                 g->set_session(std::move(s));
                 return std::nullopt;
             };
-            game->home = std::make_unique<ui::HomeScreen>(start, args.name, args.join.empty() ? local_address() : args.join,
+            game->home = std::make_unique<ui::HomeScreen>(start, args.name, !args.join.empty() ? args.join : !local_room(args.port).empty() ? local_room(args.port) : "127.0.0.1",
                                                           args.c, args.laps);
         }
         // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,
