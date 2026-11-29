@@ -145,6 +145,12 @@ std::unique_ptr<Session> connect(const std::string& host, int port, const std::s
     }
 }
 
+// The home screen's default server: this machine's Wi-Fi/LAN IPv4 address, so a host can read it off.
+std::string local_address() {
+    auto ips = net::lan_addresses();
+    return ips.empty() ? "127.0.0.1" : ips[0];
+}
+
 std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode) {
     Config cfg;
     cfg.c = c;
@@ -242,7 +248,7 @@ int main(int argc, char** argv) {
                 g->set_session(std::move(s));
                 return std::nullopt;
             };
-            game->home = std::make_unique<ui::HomeScreen>(start, args.name, args.join.empty() ? "127.0.0.1" : args.join,
+            game->home = std::make_unique<ui::HomeScreen>(start, args.name, args.join.empty() ? local_address() : args.join,
                                                           args.c, args.laps);
         }
         // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,

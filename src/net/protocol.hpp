@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "world/sim.hpp"
 
@@ -35,6 +36,9 @@ std::string encode(const json& msg);
 json decode(const std::string& line);  // throws std::invalid_argument if not a JSON object
 // "host", "host:port" or "[ipv6]:port" -> (host, port).
 std::pair<std::string, int> parse_address(const std::string& text, int default_port = DEFAULT_PORT);
+// This machine's IPv4 addresses that other computers on the local network can reach (no loopback or
+// link-local), Wi-Fi/Ethernet interfaces first.
+std::vector<std::string> lan_addresses();
 
 json config_to_json(const Config& cfg);
 Config config_from_json(const json& j);
