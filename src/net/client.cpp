@@ -20,7 +20,18 @@ NetSession::NetSession(const std::string& host, int port, const std::string& nam
     io_.run_for(std::chrono::milliseconds(int(timeout * 1000)));
     if (ec) {
         sock_.close();
-        throw std::runtime_error(ec == asio::error::would_block ? "connection timed out" : ec.message());
+        if (ec == asio::error::would_block)
+            throw std::runtime_error("connection timed out\ncheck the address; the host's firewall or the Wi-Fi may "
+                                     "be blocking it");
+#ifdef __APPLE__
+        if (ec == asio::error::host_unreachable)
+            throw std::runtime_error(ec.message() + "\nallow your terminal app in System Settings > Privacy & "
+                                     "Security > Local Network");
+#endif
+        if (ec == asio::error::connection_refused)
+            throw std::runtime_error(ec.message() + "\nno race server there: use the \"join at\" address from "
+                                     "the host's lobby");
+        throw std::runtime_error(ec.message());
     }
     io_.restart();
     sock_.set_option(asio::ip::tcp::no_delay(true));
