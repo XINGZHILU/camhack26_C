@@ -28,18 +28,19 @@ namespace {
 
 struct Args {
     double c = 100.0, max_beta = 0.99;
-    bool host = false, testing = false;
+    bool host = false, testing = false, demo = false;
     std::string join, name, race;
     int port = net::DEFAULT_PORT, laps = 2;
 };
 
 const char* USAGE =
     "usage: lightspeed [--c C] [--max-beta B] [--host] [--join HOST[:PORT]] [--name NAME]\n"
-    "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing]\n\n"
+    "                  [--race {quick,gp}] [--demo] [--port PORT] [--laps N] [--testing]\n\n"
     "Lightspeed Racing - special relativity at 100 u/s\n\n"
     "  --c C              speed of light in units/s (default 100)\n"
     "  --max-beta B       engine top speed as a fraction of c, must be < 1 (default 0.99)\n"
     "  --race {quick,gp}  skip the home screen: quick race or Grand Prix\n"
+    "  --demo             watch a third-person autoplay race (combine with --race to choose its mode)\n"
     "  --laps N           laps per round (default 2; multiplayer: set by the host)\n"
     "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n\n"
     "multiplayer:\n"
@@ -73,6 +74,8 @@ Args parse(int argc, char** argv) {
             else if (k == "--race") {
                 a.race = val();
                 if (a.race != "quick" && a.race != "gp") fail("argument --race: invalid choice: '" + a.race + "'");
+            } else if (k == "--demo") {
+                a.demo = true;
             } else if (k == "--port") a.port = std::stoi(val());
             else if (k == "--laps") a.laps = std::stoi(val());
             else if (k == "--testing") a.testing = true;
@@ -84,6 +87,7 @@ Args parse(int argc, char** argv) {
     if (!(a.max_beta > 0.0 && a.max_beta < 1.0)) fail("--max-beta must be between 0 and 1");
     if (a.c < C_MIN || a.c > C_MAX) fail("--c must be between 30 and 1000");
     if (a.host && !a.join.empty()) fail("use either --host or --join");
+    if (a.demo && (a.host || !a.join.empty())) fail("--demo cannot be combined with --host or --join");
     if (a.name.empty()) {
         const char* u = std::getenv("USER");
         if (!u) u = std::getenv("USERNAME");
@@ -159,9 +163,11 @@ std::unique_ptr<Session> demo_session() { return local(100.0, 0.99, 3, "quick");
 int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     std::unique_ptr<Session> session;
-    if (args.host || !args.join.empty() || !args.race.empty()) {
+    if (args.demo || args.host || !args.join.empty() || !args.race.empty()) {
         try {
-            if (args.host) {
+            if (args.demo) {
+                session = local(args.c, args.max_beta, args.laps, args.race.empty() ? "quick" : args.race);
+            } else if (args.host) {
                 start_server(args);
                 session = connect("127.0.0.1", args.port, args.name, 10.0);
             } else if (!args.join.empty()) {
@@ -226,7 +232,8 @@ int main(int argc, char** argv) {
         Game* g = nullptr;  // the menu callbacks below outlive the branch that creates them
         bool server_started = false;
         if (session) {
-            game = std::make_unique<Game>(std::move(session), false, nullptr, args.testing);
+            game = std::make_unique<Game>(std::move(session), args.demo, nullptr, args.testing);
+            if (args.demo) game->hud.visible = true;
         } else {  // home screen over an AI race
             auto back_home = [&] {
                 g->set_session(demo_session(), true);

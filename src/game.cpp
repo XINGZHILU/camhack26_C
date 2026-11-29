@@ -137,7 +137,25 @@ void Game::input(std::string key) {
         auto it = PAD_KEYS.find(key);
         key = key == "pad a" && lobby ? "enter" : it != PAD_KEYS.end() ? it->second : key;  // online lobby: ready
     }
-    if (demo) return;
+    if (key == "t") {
+        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
+            demo = !demo;
+            if (demo) first_person = false;
+            update_hud();
+            return;
+        }
+    }
+    if (demo) {
+        if (key == "[" || key == "]") {
+            if (auto* local = dynamic_cast<LocalSession*>(session.get())) {
+                local->switch_map(key == "[" ? -1 : 1);
+                apply_level();
+                sync_bodies();
+                update_hud();
+            }
+        }
+        return;
+    }
     if (key == "r") {
         fx.relativistic = !fx.relativistic;
     } else if (key == "v") {

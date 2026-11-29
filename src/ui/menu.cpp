@@ -69,7 +69,7 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
     laps_ = std::find(std::begin(LAP_CHOICES), std::end(LAP_CHOICES), laps) != std::end(LAP_CHOICES) ? laps : LAP_CHOICES[0];
     name_ = {name.substr(0, 16), 0.06 + 0.16, 0.15, 0.32, 0.045, 16};
     const char* modes[4][3] = {{"GRAND PRIX", "gp", "3 races, one per level, points + youngest-driver bonus"},
-                                {"QUICK RACE", "quick", "endless races on random levels vs 3 AI drivers"},
+                                {"QUICK RACE", "quick", "vs 3 AI drivers"},
                                 {"HOST ONLINE RACE", "host", "start a server here; friends join your IP"},
                                 {"JOIN ONLINE RACE", "join", "connect to the address below"}};
     double y = 0.07;
