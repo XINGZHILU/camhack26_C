@@ -1,4 +1,5 @@
 // Themed obstacles, weather, sky and the small meshes of moving bodies and effects.
+#include <algorithm>
 #include <cmath>
 #include <map>
 

@@ -8,7 +8,25 @@
 #include <sstream>
 #include <stdexcept>
 
+#ifdef _WIN32
+#define LS_GL_DEFINE(UP, name) PFNGL##UP##PROC ls_gl##name = nullptr;
+LS_GL_FUNCTIONS(LS_GL_DEFINE)
+#undef LS_GL_DEFINE
+#endif
+
 namespace ls::render {
+
+bool load_gl() {
+#ifdef _WIN32
+    bool ok = true;
+#define LS_GL_LOAD(UP, name) ok = (ls_gl##name = reinterpret_cast<PFNGL##UP##PROC>(SDL_GL_GetProcAddress("gl" #name))) != nullptr && ok;
+    LS_GL_FUNCTIONS(LS_GL_LOAD)
+#undef LS_GL_LOAD
+    return ok;
+#else
+    return true;
+#endif
+}
 
 Mat4 identity() { return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; }
 

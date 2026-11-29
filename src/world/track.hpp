@@ -16,6 +16,11 @@
 
 #include "physics/relativity.hpp"
 
+// <windows.h> (pulled in by Asio) defines `near` and `far` as empty macros.
+#ifdef near
+#undef near
+#endif
+
 namespace ls {
 
 using P2 = std::array<double, 2>;     // (x, z)

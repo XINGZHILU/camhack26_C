@@ -77,10 +77,10 @@ if(LIGHTSPEED_GAME)
     src/ui/controller.cpp)
   add_dependencies(lightspeed lightspeed_server)  # --host starts it
   target_include_directories(lightspeed PRIVATE third_party)
-  target_link_libraries(lightspeed PRIVATE lightspeed_net SDL2::SDL2 OpenGL::GL)
   if(TARGET SDL2::SDL2main)
-    target_link_libraries(lightspeed PRIVATE SDL2::SDL2main)
+    target_link_libraries(lightspeed PRIVATE SDL2::SDL2main)  # before SDL2: it calls into it
   endif()
+  target_link_libraries(lightspeed PRIVATE lightspeed_net SDL2::SDL2 OpenGL::GL)
   if(APPLE)
     target_compile_definitions(lightspeed PRIVATE GL_SILENCE_DEPRECATION)
   endif()

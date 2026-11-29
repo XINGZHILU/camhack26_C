@@ -3,6 +3,70 @@
 
 #ifdef __APPLE__
 #include <OpenGL/gl3.h>
+#elif defined(_WIN32)
+// opengl32.dll only exports GL 1.1; everything newer is loaded at runtime by load_gl().
+#include <SDL_opengl.h>
+#include <SDL_opengl_glext.h>
+#define LS_GL_FUNCTIONS(X) \
+    X(ACTIVETEXTURE, ActiveTexture) X(ATTACHSHADER, AttachShader) X(BINDATTRIBLOCATION, BindAttribLocation) \
+    X(BINDBUFFER, BindBuffer) X(BINDFRAMEBUFFER, BindFramebuffer) X(BINDRENDERBUFFER, BindRenderbuffer) \
+    X(BINDVERTEXARRAY, BindVertexArray) X(BUFFERDATA, BufferData) X(COMPILESHADER, CompileShader) \
+    X(CREATEPROGRAM, CreateProgram) X(CREATESHADER, CreateShader) X(DELETEBUFFERS, DeleteBuffers) \
+    X(DELETESHADER, DeleteShader) X(DELETEVERTEXARRAYS, DeleteVertexArrays) \
+    X(ENABLEVERTEXATTRIBARRAY, EnableVertexAttribArray) X(FRAMEBUFFERRENDERBUFFER, FramebufferRenderbuffer) \
+    X(FRAMEBUFFERTEXTURE2D, FramebufferTexture2D) X(GENBUFFERS, GenBuffers) X(GENFRAMEBUFFERS, GenFramebuffers) \
+    X(GENRENDERBUFFERS, GenRenderbuffers) X(GENVERTEXARRAYS, GenVertexArrays) \
+    X(GETPROGRAMINFOLOG, GetProgramInfoLog) X(GETPROGRAMIV, GetProgramiv) X(GETSHADERINFOLOG, GetShaderInfoLog) \
+    X(GETSHADERIV, GetShaderiv) X(GETUNIFORMLOCATION, GetUniformLocation) X(LINKPROGRAM, LinkProgram) \
+    X(RENDERBUFFERSTORAGE, RenderbufferStorage) X(SHADERSOURCE, ShaderSource) X(UNIFORM1F, Uniform1f) \
+    X(UNIFORM1I, Uniform1i) X(UNIFORM2F, Uniform2f) X(UNIFORM3F, Uniform3f) X(UNIFORM4F, Uniform4f) \
+    X(UNIFORMMATRIX4FV, UniformMatrix4fv) X(USEPROGRAM, UseProgram) X(VERTEXATTRIBPOINTER, VertexAttribPointer)
+#define LS_GL_DECLARE(UP, name) extern PFNGL##UP##PROC ls_gl##name;
+LS_GL_FUNCTIONS(LS_GL_DECLARE)
+#undef LS_GL_DECLARE
+#define glActiveTexture ls_glActiveTexture
+#define glAttachShader ls_glAttachShader
+#define glBindAttribLocation ls_glBindAttribLocation
+#define glBindBuffer ls_glBindBuffer
+#define glBindFramebuffer ls_glBindFramebuffer
+#define glBindRenderbuffer ls_glBindRenderbuffer
+#define glBindVertexArray ls_glBindVertexArray
+#define glBufferData ls_glBufferData
+#define glCompileShader ls_glCompileShader
+#define glCreateProgram ls_glCreateProgram
+#define glCreateShader ls_glCreateShader
+#define glDeleteBuffers ls_glDeleteBuffers
+#define glDeleteShader ls_glDeleteShader
+#define glDeleteVertexArrays ls_glDeleteVertexArrays
+#define glEnableVertexAttribArray ls_glEnableVertexAttribArray
+#define glFramebufferRenderbuffer ls_glFramebufferRenderbuffer
+#define glFramebufferTexture2D ls_glFramebufferTexture2D
+#define glGenBuffers ls_glGenBuffers
+#define glGenFramebuffers ls_glGenFramebuffers
+#define glGenRenderbuffers ls_glGenRenderbuffers
+#define glGenVertexArrays ls_glGenVertexArrays
+#define glGetProgramInfoLog ls_glGetProgramInfoLog
+#define glGetProgramiv ls_glGetProgramiv
+#define glGetShaderInfoLog ls_glGetShaderInfoLog
+#define glGetShaderiv ls_glGetShaderiv
+#define glGetUniformLocation ls_glGetUniformLocation
+#define glLinkProgram ls_glLinkProgram
+#define glRenderbufferStorage ls_glRenderbufferStorage
+#define glShaderSource ls_glShaderSource
+#define glUniform1f ls_glUniform1f
+#define glUniform1i ls_glUniform1i
+#define glUniform2f ls_glUniform2f
+#define glUniform3f ls_glUniform3f
+#define glUniform4f ls_glUniform4f
+#define glUniformMatrix4fv ls_glUniformMatrix4fv
+#define glUseProgram ls_glUseProgram
+#define glVertexAttribPointer ls_glVertexAttribPointer
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <SDL_opengl.h>
@@ -16,6 +80,9 @@
 #include "render/mesh.hpp"
 
 namespace ls::render {
+
+// Loads the GL entry points that need it (Windows); call after the context is current. False if any is missing.
+bool load_gl();
 
 using Mat4 = std::array<float, 16>;  // column major
 Mat4 identity();
