@@ -106,6 +106,7 @@ private:
     bool advanced_ = false;  // the session moved on this frame
     double wall_tau_ = -1.0;
     std::string last_hit_;
+    std::optional<RaceView> results_;  // set while the end-of-race leaderboard is up
     int width_ = 1280, height_ = 720, vx_ = 0, vy_ = 0;
 
     void apply_level();

@@ -109,6 +109,12 @@ void Game::update_hud() {
         hud.rank.text = strip(join(lines));
     }
     auto [big, small] = session->banner();
+    // The leaderboard has its own screen (ui::draw_results) instead of the banner's text box.
+    results_.reset();
+    if (!demo && view.state == RESULTS) {
+        results_ = view;
+        small.clear();
+    }
     hud.banner(big, small);
     auto on = [](bool f) { return f ? "ON " : "off"; };
     auto na = [](bool used) { return used ? " " : "*"; };
