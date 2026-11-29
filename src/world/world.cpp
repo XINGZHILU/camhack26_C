@@ -332,7 +332,7 @@ void World::photons_update(double h) {
         Projection pr = tr.project_near(ph.pos.x, ph.pos.z, ph.seg);
         ph.seg = pr.seg;
         if (hit) absorb(ph, *hit);
-        if (!(hit || std::abs(pr.lateral) > tr.wall || t - ph.t0 > 8.0)) keep.push_back(ph);
+        if (!(hit || std::abs(pr.lateral) > tr.wall_of(pr) || t - ph.t0 > 8.0)) keep.push_back(ph);
     }
     photons = std::move(keep);
 }
