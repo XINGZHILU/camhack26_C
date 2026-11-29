@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/synth.hpp"
 #include "render/gl.hpp"
 #include "render/scenery.hpp"
 #include "ui/controller.hpp"
@@ -22,6 +23,10 @@
 
 namespace ls {
 
+namespace audio {
+class Device;
+}
+
 struct Effects {
     bool relativistic = true;  // false: classical (Galilean) rendering of the same physics
     bool optical = true;       // true: what the camera sees; false: rest-frame measurement
@@ -30,6 +35,7 @@ struct Effects {
 
 inline constexpr double C_MIN = 30.0, C_MAX = 1000.0;
 inline constexpr double EVENT_TIME = 3.0;  // proper seconds that boost / barrier messages stay on screen
+inline constexpr double JUMP_TIME = 4.5;   // real seconds the jump card stays up after touchdown
 inline constexpr double FOV = 100.0;       // horizontal field of view, degrees
 inline constexpr double ASPECT = 16.0 / 9.0;  // the game always renders at this shape
 
@@ -58,6 +64,7 @@ public:
     std::unique_ptr<ui::HomeScreen> home;
     Effects fx;
     bool first_person = false, show_help = true, post_fx = true;
+    bool music_on = true, sound_on = true;
 
     void set_session(std::unique_ptr<Session> s, bool demo = false);
     void toggle_pause();
@@ -94,7 +101,12 @@ private:
     std::map<const Body*, Entity> entities_;
     std::vector<FlashFx> flashes_;
     std::vector<Label> labels_;
-    std::vector<std::pair<ui::P2d, std::string>> threats_;
+    struct Threat {
+        ui::P2d at;  // on screen, where the body appears
+        double t_hit;
+        bool looks_far;
+    };
+    std::vector<Threat> threats_;
     double steer_ = 0.0, shake_ = 0.0, real_time_ = 0.0, fps_ = 60.0;
     long frame_ = 0, resumed_at_ = -1;
     std::mt19937_64 rng_{3};
@@ -105,7 +117,24 @@ private:
     bool advanced_ = false;  // the session moved on this frame
     double wall_tau_ = -1.0;
     std::string last_hit_;
+    std::string item_seen_;  // power-up held at the last check, and when it was picked up
+    double item_at_ = -1e9;
+    bool airborne_ = false;  // jump tracking for the HUD jump card: the current flight
+    ui::JumpCard flight_;
+    Vec3 jump_last_{};
+    double landed_at_ = -1e9;
     int width_ = 1280, height_ = 720, vx_ = 0, vy_ = 0;
+    std::unique_ptr<audio::Device> audio_;  // empty without an audio device
+    std::vector<audio::SfxEvent> sfx_queue_;  // played at the end of the frame
+    struct Heard {  // the player's state at the last check, to turn its changes into sounds
+        bool valid = false;
+        std::string item, state;
+        int shards = 0, count = 0, lap = 0;
+        bool finished = false, rocket = false, armour = false, jump = false;
+        double boost = -1, landed = -1;
+    } heard_;
+    std::array<const Car*, audio::ENGINES - 1> engine_cars_{};  // who each other-car engine voice follows
+    double throttle_ = 0.0;
 
     void apply_level();
     void sync_bodies();
@@ -124,7 +153,15 @@ private:
     std::vector<std::string> item_lines() const;
     std::string physics_text() const;
     void update_hud();
+    void live_hud();  // every frame: power-up timers, jump card, contraction note
+    void track_jump(const Car& p);
     void draw_ui();
+    void sfx(audio::Sfx kind, double gain = 1.0, double pan = 0.0, double pitch = 1.0);
+    double pan_of(Vec3 d) const;
+    void sound_events(const Car& p, bool wall, bool hit);
+    void flash_sounds(const std::vector<Flash>& flashes);
+    void other_engines(std::array<audio::EngineParams, audio::ENGINES>& eng);
+    void audio_frame();
     void set_theme_uniforms();
 };
 

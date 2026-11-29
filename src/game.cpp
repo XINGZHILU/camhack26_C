@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "audio/device.hpp"
+
 namespace ls {
 
 static const std::map<std::string, std::string> PAD_KEYS = {
@@ -31,6 +33,8 @@ Game::Game(std::unique_ptr<Session> s, bool demo_, std::function<void()> esc, bo
     shard_mesh_ = render::GpuMesh(render::shard_mesh());
     photon_mesh_ = render::GpuMesh(render::photon_mesh());
     hud.visible = !demo;
+    audio_ = std::make_unique<audio::Device>();
+    if (!audio_->ok()) audio_.reset();
     apply_level();
     sync_bodies();
     update_hud();
@@ -95,6 +99,11 @@ void Game::set_session(std::unique_ptr<Session> s, bool demo_) {
     if (paused) toggle_pause();
     hud.visible = !demo;
     flashes_.clear();
+    airborne_ = false;
+    landed_at_ = -1e9;
+    flight_ = hud.jump = {};
+    heard_.valid = false;
+    engine_cars_.fill(nullptr);
     apply_level();
     sync_bodies();
     update_hud();
@@ -102,6 +111,7 @@ void Game::set_session(std::unique_ptr<Session> s, bool demo_) {
 
 void Game::toggle_pause() {
     paused = !paused;
+    sfx(audio::Sfx::Click, 0.6);
     if (paused) {
         bool local = dynamic_cast<LocalSession*>(session.get()) != nullptr;
         pause_menu.show(on_escape != nullptr && !demo, !local, !demo);
@@ -160,9 +170,15 @@ void Game::input(std::string key) {
         show_help = !show_help;
     } else if (key == "g") {
         post_fx = !post_fx;
+    } else if (key == "m") {
+        music_on = !music_on;
+    } else if (key == "n") {
+        sound_on = !sound_on;
     } else if (!session->handle_key(key)) {
         return;
     }
+    if (key == "backspace") sfx(audio::Sfx::Respawn);
+    else if (key != "space" && key != "enter") sfx(audio::Sfx::Click, 0.6);
     update_hud();
 }
 
@@ -237,6 +253,7 @@ void Game::update(double dt) {
     }
     session->advance(dt, throttle, st);
     advanced_ = true;
+    throttle_ = throttle;
     Car* p = session->player();
     double wall = p->wall_hit ? (*p->wall_hit)[2] : -1.0;
     std::string hit;
@@ -244,7 +261,9 @@ void Game::update(double dt) {
         const auto& lc = *p->last_collision;
         hit = lc.other + ui::strf("%.6g/%.6g/%.6g/%.6g/%.6g", lc.E0, lc.E1, lc.p1.x, lc.p1.z, lc.E_target);
     }
-    if (!demo && ((wall != wall_tau_ && wall >= 0) || (!hit.empty() && hit != last_hit_))) pads.rumble(0.8, 200);
+    bool new_wall = wall != wall_tau_ && wall >= 0, new_hit = !hit.empty() && hit != last_hit_;
+    if (!demo && (new_wall || new_hit)) pads.rumble(0.8, 200);
+    sound_events(*p, new_wall, new_hit);
     wall_tau_ = wall;
     last_hit_ = hit;
     if (world->level != level_) apply_level();
@@ -273,7 +292,9 @@ void Game::frame(double dt, Viewport vp) {
         hud.minimap.update(std::move(cars));
     }
     if (frame_ % 6 == 3) update_hud();
+    live_hud();
     draw_ui();
+    audio_frame();
     ++frame_;
 }
 

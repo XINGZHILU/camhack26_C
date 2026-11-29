@@ -8,6 +8,10 @@ The port keeps the Python version's gameplay, three circuits, HUD, pause menu, X
 support and command-line options. Its multiplayer protocol is the same newline-delimited JSON, so C++ and
 Python clients and servers can race each other.
 
+Sound effects and music are synthesised at runtime (no sample files): engines rev through the gears, each
+circuit has its own looping tune, and other cars' engines are heard like their light is seen, Doppler shifted
+(higher approaching, lower receding, time dilation included) and beamed.
+
 ## Build
 
 Needs CMake 3.20+ and a C++20 compiler. SDL2 is used from the system if found, otherwise it is downloaded
@@ -65,7 +69,8 @@ on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL
 ./build/lightspeed_server --port 50505  # headless server
 ```
 
-Other options: `--name`, `--port`, `--laps`, `--c` (speed of light, 30-1000) and `--max-beta`.
+Other options: `--name`, `--port`, `--laps`, `--c` (speed of light, 30-1000), `--max-beta` and `--mute`
+(start with music and sound off).
 
 ## Controls
 
@@ -80,6 +85,7 @@ Other options: `--name`, `--port`, `--laps`, `--c` (speed of light, 30-1000) and
 | R / V | D-pad up / down | D-pad up / down | relativistic / optical toggles |
 | 1-5 | | | contraction, simultaneity, aberration, Doppler, beaming |
 | H / G | View / R3 | Create / R3 | help / post-processing |
+| M / N | | | music / sound effects on or off |
 | Esc | Menu | Options | pause menu |
 
 ## Layout
@@ -92,6 +98,7 @@ Other options: `--name`, `--port`, `--laps`, `--c` (speed of light, 30-1000) and
 | `src/net/` | protocol, the authoritative 60 Hz server and the predicting client |
 | `src/render/` | OpenGL wrapper, procedural meshes and scenery |
 | `src/ui/` | text, HUD, menus and SDL2 controllers |
+| `src/audio/` | synthesised sound effects, engines and music (no SDL), and the SDL audio output |
 | `src/game*.cpp`, `src/main.cpp` | game loop, rendering passes and command line |
 | `assets/` | GLSL shaders (relativistic world shader and post-processing) and the font |
 | `tests/` | Catch2 tests |

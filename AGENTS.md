@@ -15,3 +15,6 @@
   with the Apple software renderer the game runs at only a few fps.
 * The user may run their own server on the default port 50505: use another `--port` (e.g. 50611) for
   automated multiplayer runs and never kill processes you did not start.
+* The normal-mode race HUD (position / item / shard widgets, jump and length-contraction cards, toggle chips, threat icons from `src/ui/icons.cpp`) is C++-only; `--testing` keeps the Python version's text layout.
+* Audio is synthesised: `src/audio/synth*` and `music*` must not include SDL (they build into `lightspeed_audio` and are unit-tested); `audio/device.cpp` is the SDL side. The audio thread reads the `Mixer`, so change it only inside `Device::with`.
+* Automated runs: `SDL_AUDIODRIVER=dummy` keeps them silent; `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=out.raw` records the mix (float32 stereo, 48 kHz) for level checks.

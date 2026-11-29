@@ -18,16 +18,15 @@ static const std::map<std::string, std::array<const char*, 9>> PAD_HELP = {
     {"xbox", {"A", "B", "X", "Y", "LB/RB", "View", "Menu", "RT", "LT"}},
     {"playstation", {"Cross", "Circle", "Square", "Triangle", "L1/R1", "Create", "Options", "R2", "L2"}}};
 
+static const std::array<const char*, 9>& pad_names(const ui::Pads& pads) {
+    auto it = PAD_HELP.find(pads.kind());
+    return (it != PAD_HELP.end() ? it : PAD_HELP.find("xbox"))->second;
+}
+
 static std::string join(const std::vector<std::string>& lines) {
     std::string out;
     for (size_t i = 0; i < lines.size(); ++i) out += (i ? "\n" : "") + lines[i];
     return out;
-}
-
-static std::string strip(std::string s) {
-    s.erase(0, s.find_first_not_of(" \n"));
-    s.erase(s.find_last_not_of(" \n") + 1);
-    return s;
 }
 
 std::vector<std::string> Game::item_lines() const {
@@ -103,32 +102,129 @@ void Game::update_hud() {
     if (testing) {
         hud.physics.text = physics_text();
         hud.race.text = ui::race_text(view);
-    } else {  // testing mode shows power-ups in the physics panel
-        auto lines = item_lines();
-        lines.push_back(ui::rank_text(view));
-        hud.rank.text = strip(join(lines));
+    } else {  // the rest is drawn as widgets; testing mode shows power-ups in the physics panel
+        hud.rank.text = view.note.value_or("");
+        const Car* p = session->player();
+        const Config& cfg = *world->cfg;
+        ui::RaceStatus& s = hud.status;
+        s.show = view.entered && (view.state == COUNTDOWN || view.state == RACING);
+        s.position = view.position;
+        s.count = view.count;
+        s.lap = view.lap;
+        s.laps = view.laps;
+        s.finished = view.finished;
+        s.t = view.t;
+        s.tau = view.tau;
+        s.item_key = pads.connected() ? pad_names(pads)[0] : "SPACE";
+        s.rocket_time = cfg.rocket_time;
+        s.armour_time = cfg.armour_time;
+        s.armour_factor = cfg.armour_factor;
+        s.shards = p->shards;
+        s.max_shards = cfg.max_shards;
+        s.limiter = p->top_speed() / cfg.c;
     }
     auto [big, small] = session->banner();
     hud.banner(big, small);
+    std::vector<std::string> help;
+    if (show_help) {
+        help.push_back(session->help);
+        if (pads.connected()) {
+            const auto& h = pad_names(pads);
+            help.push_back(strf("pad: %s gas  %s brake  stick steer  %s item  %s back on track  %s camera  %s change c  "
+                                "D-pad up/down R/V  %s help  %s menu",
+                                h[7], h[8], h[0], h[2], h[3], h[4], h[5], h[6]));
+        }
+    }
+    if (!testing) {
+        bool rel = fx.relativistic, opt = fx.optical;
+        hud.toggles = {{{"R", rel ? "RELATIVISTIC" : "CLASSICAL", rel, false},
+                        {"V", opt ? "OPTICAL" : "MEASURED", true, !rel},
+                        {"C", first_person ? "1ST PERSON" : "3RD PERSON", true, false},
+                        {"M", "music", music_on, false},
+                        {"N", "sound", sound_on, false}},
+                       {{"1", "contraction", fx.contraction, !rel},
+                        {"2", "simultaneity", fx.simultaneity, !rel || opt},
+                        {"3", "aberration", fx.aberration, !rel || !opt},
+                        {"4", "Doppler", fx.doppler, !rel || !opt},
+                        {"5", "beaming", fx.beaming, !rel || !opt}}};
+        hud.help.text = join(help);
+        hud.icon_key = show_help;
+        return;
+    }
     auto on = [](bool f) { return f ? "ON " : "off"; };
     auto na = [](bool used) { return used ? " " : "*"; };
     std::vector<std::string> legend = {
-        strf("[R] %s   [V] %s   [C] camera %s person", fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
-             fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd"),
+        strf("[R] %s   [V] %s   [C] camera %s person   [M] music %s [N] sound %s",
+             fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
+             fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd",
+             on(music_on), on(sound_on)),
         strf("[1] contraction %s [2] simultaneity %s%s[3] aberration %s%s[4] Doppler %s%s[5] beaming %s%s  * = no effect in this view",
              on(fx.contraction), on(fx.simultaneity), na(!fx.optical), on(fx.aberration), na(fx.optical), on(fx.doppler),
              na(fx.optical), on(fx.beaming), na(fx.optical))};
-    if (show_help) {
-        legend.push_back(session->help);
-        if (pads.connected()) {
-            auto it = PAD_HELP.find(pads.kind());
-            const auto& h = (it != PAD_HELP.end() ? it : PAD_HELP.find("xbox"))->second;
-            legend.push_back(strf("pad: %s gas  %s brake  stick steer  %s item  %s back on track  %s camera  %s change c  "
-                                  "D-pad up/down R/V  %s help  %s menu",
-                                  h[7], h[8], h[0], h[2], h[3], h[4], h[5], h[6]));
+    for (auto& l : help) legend.push_back(l);
+    hud.legend.text = join(legend);
+}
+
+void Game::live_hud() {
+    const Car* p = session->player();
+    ui::RaceStatus& s = hud.status;
+    s.item = p->item;
+    s.rocket = std::max(0.0, p->rocket_until - p->tau);
+    s.armour = p->armoured() ? p->armour_until - p->tau : 0.0;
+    if (p->item != item_seen_) {  // explain a new power-up for a few seconds
+        item_seen_ = p->item;
+        item_at_ = real_time_;
+    }
+    auto it = ITEM_TEXT.find(p->item);
+    s.item_tip = it != ITEM_TEXT.end() && real_time_ - item_at_ < 5.0 ? it->second : "";
+    hud.contraction_note = !fx.relativistic ? "classical view [R]" : !fx.contraction ? "not drawn [1]" : "";
+    hud.car_colour = ui::rgb(p->colour[0], p->colour[1], p->colour[2]);
+    track_jump(*p);
+}
+
+// Jumps: gravity acts per second of the car's own time, so a jump lasts gamma times longer on
+// the track's clock and the stretch of track flown over is 1/gamma as long for the driver.
+void Game::track_jump(const Car& p) {
+    ui::JumpCard &f = flight_, &j = hud.jump;
+    double c = world->cfg->c, g = rel::gamma(std::min(std::abs(p.speed), 0.99999 * c), c);
+    if (p.air) {
+        if (!airborne_) {
+            airborne_ = true;
+            f = {};
+            jump_last_ = p.pos;
+        }
+        double step = std::hypot(p.pos.x - jump_last_.x, p.pos.z - jump_last_.z);
+        jump_last_ = p.pos;
+        f.track_len += step;
+        f.own_len += step / g;
+        f.tau = p.airtime.first;
+        f.t = p.airtime.second;
+        if (!f.past_peak && p.vy <= 0.0) {
+            f.past_peak = true;
+            f.peak = std::max(0.0, p.pos.y - world->track->height(p.pos.x, p.pos.z));
+        }
+        if (f.tau > 0.12) {  // a real jump, not a bump in the road: it replaces the last card
+            j = f;
+            j.show = j.live = true;
+            j.alpha = 1.0;
+            return;
+        }
+    } else if (airborne_) {  // touchdown: a jump long enough to report (see last_air) leaves a summary
+        airborne_ = false;
+        bool shown = j.live;
+        j.live = false;
+        if (p.last_air && p.tau - (*p.last_air)[2] < 0.2) {
+            j = f;
+            j.tau = (*p.last_air)[0];
+            j.t = (*p.last_air)[1];
+            landed_at_ = real_time_;
+        } else if (shown) {
+            landed_at_ = -1e9;
         }
     }
-    hud.legend.text = join(legend);
+    double age = real_time_ - landed_at_;
+    j.show = age < JUMP_TIME;
+    j.alpha = std::clamp((JUMP_TIME - age) / 0.6, 0.0, 1.0);
 }
 
 }  // namespace ls

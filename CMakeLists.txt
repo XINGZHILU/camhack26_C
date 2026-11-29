@@ -49,6 +49,10 @@ if(WIN32)
 endif()
 
 add_executable(lightspeed_server src/net/server_main.cpp)
+
+# Synthesised sound effects and music; no SDL (the game plays it through an SDL audio device).
+add_library(lightspeed_audio STATIC src/audio/synth.cpp src/audio/music.cpp)
+target_link_libraries(lightspeed_audio PUBLIC lightspeed_core)
 target_link_libraries(lightspeed_server PRIVATE lightspeed_net)
 
 if(LIGHTSPEED_GAME)
@@ -66,6 +70,8 @@ if(LIGHTSPEED_GAME)
     src/game_view.cpp
     src/game_fx.cpp
     src/game_hud.cpp
+    src/game_audio.cpp
+    src/audio/device.cpp
     src/render/gl.cpp
     src/render/mesh.cpp
     src/render/scenery.cpp
@@ -73,6 +79,7 @@ if(LIGHTSPEED_GAME)
     src/render/scenery_bodies.cpp
     src/ui/draw.cpp
     src/ui/hud.cpp
+    src/ui/icons.cpp
     src/ui/menu.cpp
     src/ui/controller.cpp)
   add_dependencies(lightspeed lightspeed_server)  # --host starts it
@@ -80,7 +87,7 @@ if(LIGHTSPEED_GAME)
   if(TARGET SDL2::SDL2main)
     target_link_libraries(lightspeed PRIVATE SDL2::SDL2main)  # before SDL2: it calls into it
   endif()
-  target_link_libraries(lightspeed PRIVATE lightspeed_net SDL2::SDL2 OpenGL::GL)
+  target_link_libraries(lightspeed PRIVATE lightspeed_net lightspeed_audio SDL2::SDL2 OpenGL::GL)
   if(APPLE)
     target_compile_definitions(lightspeed PRIVATE GL_SILENCE_DEPRECATION)
   endif()
@@ -94,8 +101,8 @@ if(LIGHTSPEED_TESTS)
                        GIT_SHALLOW TRUE)
   FetchContent_MakeAvailable(Catch2)
   enable_testing()
-  add_executable(lightspeed_tests tests/test_relativity.cpp tests/test_sim.cpp tests/test_gameplay.cpp tests/test_multiplayer.cpp)
-  target_link_libraries(lightspeed_tests PRIVATE lightspeed_net Catch2::Catch2WithMain)
+  add_executable(lightspeed_tests tests/test_relativity.cpp tests/test_sim.cpp tests/test_gameplay.cpp tests/test_multiplayer.cpp tests/test_audio.cpp)
+  target_link_libraries(lightspeed_tests PRIVATE lightspeed_net lightspeed_audio Catch2::Catch2WithMain)
   include(Catch)
   catch_discover_tests(lightspeed_tests)
 endif()

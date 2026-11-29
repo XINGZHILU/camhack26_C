@@ -28,20 +28,21 @@ namespace {
 
 struct Args {
     double c = 100.0, max_beta = 0.99;
-    bool host = false, testing = false;
+    bool host = false, testing = false, mute = false;
     std::string join, name, race;
     int port = net::DEFAULT_PORT, laps = 2;
 };
 
 const char* USAGE =
     "usage: lightspeed [--c C] [--max-beta B] [--host] [--join CODE|HOST[:PORT]] [--name NAME]\n"
-    "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing]\n\n"
+    "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing] [--mute]\n\n"
     "Lightspeed Racing - special relativity at 100 u/s\n\n"
     "  --c C              speed of light in units/s (default 100)\n"
     "  --max-beta B       engine top speed as a fraction of c, must be < 1 (default 0.99)\n"
     "  --race {quick,gp}  skip the home screen: quick race or Grand Prix\n"
     "  --laps N           laps per round (default 2; multiplayer: set by the host)\n"
-    "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n\n"
+    "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n"
+    "  --mute             start with music and sound effects off (M / N toggle them in game)\n\n"
     "multiplayer:\n"
     "  --host             start a race server here and join it\n"
     "  --join CODE|HOST[:PORT]\n"
@@ -77,6 +78,7 @@ Args parse(int argc, char** argv) {
             } else if (k == "--port") a.port = std::stoi(val());
             else if (k == "--laps") a.laps = std::stoi(val());
             else if (k == "--testing") a.testing = true;
+            else if (k == "--mute") a.mute = true;
             else fail("unrecognized arguments: " + k);
         } catch (const std::logic_error&) {
             fail("argument " + k + ": invalid value");
@@ -277,6 +279,7 @@ int main(int argc, char** argv) {
             game->home = std::make_unique<ui::HomeScreen>(start, args.name, !args.join.empty() ? args.join : !local_room(args.port).empty() ? local_room(args.port) : "127.0.0.1",
                                                           args.c, args.laps);
         }
+        game->music_on = game->sound_on = !args.mute;
         // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,
         // LIGHTSPEED_SCREENSHOT="file.bmp[:frame]" saves that frame (default 180) and quits.
         std::vector<std::pair<long, std::string>> script;
