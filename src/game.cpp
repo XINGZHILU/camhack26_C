@@ -145,14 +145,12 @@ void Game::input(std::string key) {
             return;
         }
     }
-    if (demo) {
-        if (key == "[" || key == "]") {
-            if (auto* local = dynamic_cast<LocalSession*>(session.get())) {
-                local->switch_map(key == "[" ? -1 : 1);
-                apply_level();
-                sync_bodies();
-                update_hud();
-            }
+    if (demo && (key == "[" || key == "]")) {
+        if (auto* local = dynamic_cast<LocalSession*>(session.get())) {
+            local->switch_map(key == "[" ? -1 : 1);
+            apply_level();
+            sync_bodies();
+            update_hud();
         }
         return;
     }

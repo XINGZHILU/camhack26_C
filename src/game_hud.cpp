@@ -113,23 +113,15 @@ void Game::update_hud() {
     auto on = [](bool f) { return f ? "ON " : "off"; };
     auto na = [](bool used) { return used ? " " : "*"; };
     std::vector<std::string> legend;
-    if (demo) {
-        legend.push_back("AUTOPILOT DRIVING - T resumes control; [ / ] switch map");
-        legend.push_back(
-            strf("%s | %s | contraction %s | simultaneity %s | aberration %s | Doppler %s | beaming %s",
-                 fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
-                 fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", on(fx.contraction),
-                 on(fx.simultaneity), on(fx.aberration), on(fx.doppler), on(fx.beaming)));
-    } else {
-        legend.push_back(
-            strf("[R] %s   [V] %s   [C] camera %s person", fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
-                 fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd"));
-        legend.push_back(
-            strf("[1] contraction %s [2] simultaneity %s%s[3] aberration %s%s[4] Doppler %s%s[5] beaming %s%s  * = no effect in this view",
-                 on(fx.contraction), on(fx.simultaneity), na(!fx.optical), on(fx.aberration), na(fx.optical), on(fx.doppler),
-                 na(fx.optical), on(fx.beaming), na(fx.optical)));
-    }
-    if (show_help && !demo) {
+    if (demo) legend.push_back("AUTOPILOT DRIVING - [T] resumes control; [ / ] switch map");
+    legend.push_back(
+        strf("[R] %s   [V] %s   [C] camera %s person", fx.relativistic ? "RELATIVISTIC" : "CLASSICAL (Galilean)",
+             fx.optical ? "OPTICAL (what the camera sees)" : "MEASURED (rest-frame snapshot)", first_person ? "1st" : "3rd"));
+    legend.push_back(
+        strf("[1] contraction %s [2] simultaneity %s%s[3] aberration %s%s[4] Doppler %s%s[5] beaming %s%s  * = no effect in this view",
+             on(fx.contraction), on(fx.simultaneity), na(!fx.optical), on(fx.aberration), na(fx.optical), on(fx.doppler),
+             na(fx.optical), on(fx.beaming), na(fx.optical)));
+    if (show_help) {
         legend.push_back(session->help);
         if (pads.connected()) {
             auto it = PAD_HELP.find(pads.kind());
