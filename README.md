@@ -8,8 +8,8 @@ The port keeps the Python version's gameplay, three original circuits (plus 13 C
 support and command-line options. Its multiplayer protocol is the same newline-delimited JSON, so C++ and
 Python clients and servers can race each other.
 
-Sound effects and music are synthesised at runtime (no sample files): engines rev through the gears, each
-circuit has its own looping tune, and other cars' engines are heard like their light is seen, Doppler shifted
+Sound effects and music are synthesised at runtime (no sample files): engines rev through the gears, day,
+dusty and night circuits each have their own looping tune, and other cars' engines are heard like their light is seen, Doppler shifted
 (higher approaching, lower receding, time dilation included) and beamed.
 
 ## Build

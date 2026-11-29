@@ -148,8 +148,16 @@ void Game::input(std::string key) {
         auto it = PAD_KEYS.find(key);
         key = key == "pad a" && lobby ? "enter" : it != PAD_KEYS.end() ? it->second : key;  // online lobby: ready
     }
+    if (key == "m" || key == "n") {  // music / sound: in every mode
+        bool& on = key == "m" ? music_on : sound_on;
+        on = !on;
+        sfx(audio::Sfx::Click, 0.6);
+        update_hud();
+        return;
+    }
     if (key == "t") {
         if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
+            sfx(audio::Sfx::Click, 0.6);
             if (demo)  // --demo quick race: take over the wheel
                 demo = false;
             else
@@ -191,10 +199,6 @@ void Game::input(std::string key) {
         show_help = !show_help;
     } else if (key == "g") {
         post_fx = !post_fx;
-    } else if (key == "m") {
-        music_on = !music_on;
-    } else if (key == "n") {
-        sound_on = !sound_on;
     } else if (!session->handle_key(key)) {
         return;
     }

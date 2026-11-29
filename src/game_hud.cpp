@@ -143,16 +143,20 @@ void Game::update_hud() {
     }
     if (!testing) {
         bool rel = fx.relativistic, opt = fx.optical;
-        hud.toggles = {{{"R", rel ? "RELATIVISTIC" : "CLASSICAL", rel, false},
-                        {"V", opt ? "OPTICAL" : "MEASURED", true, !rel},
-                        {"C", first_person ? "1ST PERSON" : "3RD PERSON", true, false},
-                        {"M", "music", music_on, false},
-                        {"N", "sound", sound_on, false}},
-                       {{"1", "contraction", fx.contraction, !rel},
-                        {"2", "simultaneity", fx.simultaneity, !rel || opt},
-                        {"3", "aberration", fx.aberration, !rel || !opt},
-                        {"4", "Doppler", fx.doppler, !rel || !opt},
-                        {"5", "beaming", fx.beaming, !rel || !opt}}};
+        hud.toggles.clear();
+        if (demo)  // on autopilot the chips' keys do nothing (except M / N): say how to take over instead
+            help = {"AUTOPILOT DRIVING - T resumes control; [ / ] switch map"};
+        else
+            hud.toggles = {{{"R", rel ? "RELATIVISTIC" : "CLASSICAL", rel, false},
+                            {"V", opt ? "OPTICAL" : "MEASURED", true, !rel},
+                            {"C", first_person ? "1ST PERSON" : "3RD PERSON", true, false},
+                            {"M", "music", music_on, false},
+                            {"N", "sound", sound_on, false}},
+                           {{"1", "contraction", fx.contraction, !rel},
+                            {"2", "simultaneity", fx.simultaneity, !rel || opt},
+                            {"3", "aberration", fx.aberration, !rel || !opt},
+                            {"4", "Doppler", fx.doppler, !rel || !opt},
+                            {"5", "beaming", fx.beaming, !rel || !opt}}};
         hud.help.text = join(help);
         hud.icon_key = show_help && !demo;
         return;
@@ -199,8 +203,8 @@ void Game::live_hud() {
     track_jump(*p);
 }
 
-// Jumps: gravity acts per second of the car's own time, so a jump lasts gamma times longer on
-// the track's clock and the stretch of track flown over is 1/gamma as long for the driver.
+// Jumps: the car's clock runs slow, so its air time is 1/gamma of the track's, and the stretch of
+// track flown over is 1/gamma as long for the driver.
 void Game::track_jump(const Car& p) {
     ui::JumpCard &f = flight_, &j = hud.jump;
     double c = world->cfg->c, g = rel::gamma(std::min(std::abs(p.speed), 0.99999 * c), c);
