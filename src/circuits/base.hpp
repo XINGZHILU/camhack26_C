@@ -35,7 +35,7 @@ struct Theme {
     double mist_density = 0.0;   // extra ground mist: density at height 0 ...
     double mist_height = 10.0;   // ... falling off as exp(-height / mist_height)
     double sun_glow = 0.5;       // fog brightening when looking towards the sun
-    std::string weather;         // particles in the air: "pollen", "dust" or "rain"
+    std::string weather;         // particles in the air: "pollen", "dust", "rain", "snow" or "embers"
     Colour grade{1.0, 1.0, 1.0}; // colour grade of the final image
     double bloom = 0.6;          // glow around bright pixels (post-processing)
 };

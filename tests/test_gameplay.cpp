@@ -72,6 +72,7 @@ TEST_CASE("prediction code matches the world", "[gameplay]") {
 
 TEST_CASE("AI racers lap every level", "[gameplay]") {
     for (const Level& lv : circuits::levels()) {
+        INFO(lv.name);
         World w(Config{}, &lv, true, false);
         const Track& tr = *w.track;
         bool inside = true;

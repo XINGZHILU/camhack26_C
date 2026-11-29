@@ -95,7 +95,7 @@ private:
     std::pair<int, double> vertex(double s) const;
     SegResult seg_result(double x, double z, int i) const;
     Projection answer(double x, double z, int i, double t, double qx, double qz) const;
-    Projection project_main(double x, double z, int hint) const;
+    Projection project_main(double x, double z, int hint, double upto = 1e300) const;
 };
 
 struct Branch {

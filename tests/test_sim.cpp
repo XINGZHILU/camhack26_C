@@ -63,13 +63,13 @@ TEST_CASE("random level never repeats", "[track]") {
     std::mt19937_64 rng(4);
     const Level* lv = &circuits::levels()[0];
     std::set<int> seen;
-    for (int i = 0; i < 30; ++i) {
+    for (int i = 0; i < 300; ++i) {
         const Level* nxt = &circuits::random_level(rng, lv);
         CHECK(nxt != lv);
         seen.insert(nxt->index);
         lv = nxt;
     }
-    CHECK(seen == std::set<int>{0, 1, 2});
+    CHECK(int(seen.size()) == int(circuits::levels().size()));
 }
 
 TEST_CASE("time dilation, speed limit and laps", "[world]") {

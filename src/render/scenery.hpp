@@ -25,6 +25,7 @@ std::vector<StaticPart> build_static(const World& world);
 void decor_meadow(MeshBuilder& mb, const Track& tr, const Theme& theme, std::mt19937_64& rng);
 void decor_desert(MeshBuilder& mb, const Track& tr, const Theme& theme, std::mt19937_64& rng);
 void decor_city(MeshBuilder& mb, const Track& tr, const Theme& theme, std::mt19937_64& rng);
+void decor_space(MeshBuilder& mb, const Track& tr, const Theme& theme, std::mt19937_64& rng);
 MeshBuilder sky_mesh(const Theme& theme, std::mt19937_64& rng);
 std::optional<StaticPart> weather_part(const Theme& theme, unsigned seed);
 

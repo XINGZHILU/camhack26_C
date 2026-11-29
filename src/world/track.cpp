@@ -207,7 +207,7 @@ std::pair<double, double> Track::project(double x, double z) const {
 
 // With a hint (the segment found last time for a body that has moved a little) walk along
 // the polyline, which is much cheaper than the ring search on the grid.
-Projection Track::project_main(double x, double z, int hint) const {
+Projection Track::project_main(double x, double z, int hint, double upto) const {
     if (hint >= 0) {
         int i = hint;
         SegResult best = seg_result(x, z, i);
@@ -230,6 +230,7 @@ Projection Track::project_main(double x, double z, int hint) const {
         auto it = grid_.find(key(gx, gz));
         if (it == grid_.end()) return;
         for (int i : it->second) {
+            if (cum[i] >= upto) continue;
             SegResult r = seg_result(x, z, i);
             if (!found || r.d2 < best.d2) {
                 best = r;
@@ -286,20 +287,20 @@ int Track::pad_at(double s, double lateral) const {
     return -1;
 }
 
-// Outside the main corridor, the branch corridor the point is in (or overshoots least).
+// The road the point is deepest inside (or, off every road, overshoots least): where a branch
+// leaves the main loop the corridors overlap and a car crosses from one into the other.
 Projection Track::project_near(double x, double z, int hint) const {
-    Projection m = project_main(x, z, hint);
-    if (branches.empty() || std::abs(m.lateral) <= wall) return m;
-    Projection best = m;
-    double over = std::abs(m.lateral) - wall;
+    Projection best = project_main(x, z, hint);
+    double depth = wall - std::abs(best.lateral);
+    int seg = best.seg;
     for (int k = 0; k < int(branches.size()); ++k) {
+        double bw = branches[k].path->wall;
+        if (depth >= bw) continue;
         Projection b = branch_projection(k, x, z);
-        if (b.route < 0) continue;
-        double o = std::abs(b.lateral) - branches[k].path->wall;
-        if (o < over) {
-            over = o;
+        if (b.route >= 0 && bw - std::abs(b.lateral) > depth) {
+            depth = bw - std::abs(b.lateral);
             best = b;
-            best.seg = m.seg;
+            best.seg = seg;
         }
     }
     return best;
@@ -308,8 +309,7 @@ Projection Track::project_near(double x, double z, int hint) const {
 Projection Track::branch_projection(int k, double x, double z) const {
     const Branch& b = branches[k];
     if (x < b.bbox[0] || x > b.bbox[1] || z < b.bbox[2] || z > b.bbox[3]) return {0.0, 0.0, -1, -1, 0.0};
-    Projection p = b.path->project_near(x, z, -1);
-    if (p.s > b.len) return {0.0, 0.0, -1, -1, 0.0};  // on the closing segment of the path
+    Projection p = b.path->project_main(x, z, -1, b.len);  // not the segment closing the path
     return {pymod(b.s0 + p.s / b.len * pymod(b.s1 - b.s0, length), length), p.lateral, -1, k, p.s};
 }
 
@@ -332,6 +332,15 @@ void Track::add_branch(double s0, double s1, const std::vector<P2>& via, double 
     for (size_t i = 0; i + 1 < pts.size(); ++i) open += dist(pts[i], pts[i + 1]);
     auto path = std::make_shared<Track>(pts, width_, wall - half_width, 2.0, name + " branch");
     double len = path->length * open / (open + dist(pts.back(), pts.front()));
+    // The path is closed by a straight segment back to the fork: ignore its corners.
+    int first = 0, last = path->n - 1;
+    while (first < path->n - 1 && path->cum[first] < 10.0) ++first;
+    while (last > 0 && path->cum[last] > len - 10.0) --last;
+    for (int i = 0; i < path->n; ++i) {
+        if (path->cum[i] > len) path->curv[i] = 0.0;
+        else if (i < first) path->curv[i] = path->curv[first];
+        else if (i > last) path->curv[i] = path->curv[last];
+    }
     double m = path->wall + 2.0;
     branches.push_back({pymod(s0, length), pymod(s1, length), path, len,
                         {path->bbox[0] - m, path->bbox[1] + m, path->bbox[2] - m, path->bbox[3] + m}});
