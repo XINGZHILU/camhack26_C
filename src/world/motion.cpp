@@ -86,6 +86,7 @@ static double vertical(Car& car, double h, double ground, double y0) {
     }
     if (car.air) {
         car.vy -= g * dtau;
+        car.compose();  // caps the fall below c before the car moves
         y = y0 + car.vy * dtau;
         car.airtime = {car.airtime.first + dtau, car.airtime.second + h};
         if (y <= ground) {  // touchdown
