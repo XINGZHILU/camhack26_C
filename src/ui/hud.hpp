@@ -41,6 +41,7 @@ public:
 private:
     double cx_ = 0, cz_ = 0, k_ = 1;
     std::vector<P2d> line_;
+    std::vector<std::vector<P2d>> branches_;
     P2d start_{0, 0};
     std::vector<MapCar> cars_;
     P2d map(double x, double z) const { return {(x - cx_) * k_, (z - cz_) * k_}; }

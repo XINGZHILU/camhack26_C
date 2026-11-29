@@ -1,3 +1,4 @@
+#include "circuits/circuits.hpp"
 #include "ui/menu.hpp"
 
 #include <algorithm>
@@ -63,12 +64,13 @@ bool Widgets::click(double x, double y) {
     return false;
 }
 
-HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::string& address, double c, int laps)
-    : on_start_(std::move(on_start)) {
+HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::string& address, double c, int laps,
+                       int cup)
+    : on_start_(std::move(on_start)), cup_(std::clamp(cup, 0, int(circuits::cups().size()) - 1)) {
     c_ = std::find(std::begin(C_CHOICES), std::end(C_CHOICES), c) != std::end(C_CHOICES) ? c : C_CHOICES[0];
     laps_ = std::find(std::begin(LAP_CHOICES), std::end(LAP_CHOICES), laps) != std::end(LAP_CHOICES) ? laps : LAP_CHOICES[0];
     name_ = {name.substr(0, 16), 0.06 + 0.16, 0.15, 0.32, 0.045, 16};
-    const char* modes[4][3] = {{"GRAND PRIX", "gp", "3 races, one per level, points + youngest-driver bonus"},
+    const char* modes[4][3] = {{"GRAND PRIX", "gp", ""},
                                 {"QUICK RACE", "quick", "endless races on random levels vs 3 AI drivers"},
                                 {"HOST ONLINE RACE", "host", "start a server here; friends enter your room code"},
                                 {"JOIN ONLINE RACE", "join", "enter the host's room code (or IP) below"}};
@@ -97,7 +99,11 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
                        laps_ = LAP_CHOICES[(i + 1) % std::size(LAP_CHOICES)];
                        labels();
                    }};
-    widgets_.buttons = {&modes_[0], &modes_[1], &modes_[2], &modes_[3], &c_button_, &lap_button_};
+    cup_button_ = {"", 0.24, modes_[0].y, 0.3, 0.05, grey, grey_hl, [this] {
+                       cup_ = (cup_ + 1) % int(circuits::cups().size());
+                       labels();
+                   }};
+    widgets_.buttons = {&modes_[0], &cup_button_, &modes_[1], &modes_[2], &modes_[3], &c_button_, &lap_button_};
     nav_.set(widgets_.buttons);
     labels();
 }
@@ -105,6 +111,10 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
 void HomeScreen::labels() {
     c_button_.text = strf("speed of light: %g u/s", c_);
     lap_button_.text = strf("laps per race: %d", laps_);
+    cup_button_.text = circuits::cups()[size_t(cup_)].name + "  >";
+    const circuits::Cup& cup = circuits::cups()[size_t(cup_)];
+    tips_[0] = "";
+    for (int i : cup.levels) tips_[0] += (tips_[0].empty() ? "" : ", ") + circuits::levels()[size_t(i)].name;
 }
 
 void HomeScreen::start(const std::string& mode) {
@@ -115,7 +125,7 @@ void HomeScreen::start(const std::string& mode) {
     std::string address = address_.text;
     address.erase(0, address.find_first_not_of(' '));
     address.erase(address.find_last_not_of(' ') + 1);
-    auto err = on_start_(mode, driver.empty() ? "Driver" : driver, address, c_, laps_);
+    auto err = on_start_(mode, driver.empty() ? "Driver" : driver, address, c_, laps_, cup_);
     status_ = err.value_or("");
 }
 
@@ -154,8 +164,10 @@ void HomeScreen::draw(Draw& d, double time) {
     name_.draw(d, caret);
     for (int i = 0; i < 4; ++i) {
         modes_[i].draw(d);
-        d.text(tips_[i], 0.06, modes_[i].y, 0.6, -0.5, 0, rgb(0.75, 0.75, 0.85));
+        if (i > 0) d.text(tips_[i], 0.06, modes_[i].y, 0.6, -0.5, 0, rgb(0.75, 0.75, 0.85));
     }
+    cup_button_.draw(d);
+    d.text(tips_[0], 0, modes_[0].y + 0.045, 0.55, 0, 0, rgb(0.75, 0.75, 0.85));
     d.text("room / IP", -0.13, address_.y, 0.8, 0.5, 0, WHITE);
     address_.draw(d, caret);
     c_button_.draw(d);

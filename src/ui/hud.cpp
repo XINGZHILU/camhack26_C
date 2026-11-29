@@ -15,6 +15,12 @@ void Panel::draw(Draw& d, double x, double y) const {
 
 void MiniMap::set_track(const Track& track) {
     auto [x0, x1, z0, z1] = track.bbox;
+    for (const Branch& b : track.branches) {
+        x0 = std::min(x0, b.path->bbox[0]);
+        x1 = std::max(x1, b.path->bbox[1]);
+        z0 = std::min(z0, b.path->bbox[2]);
+        z1 = std::max(z1, b.path->bbox[3]);
+    }
     k_ = size / std::max(x1 - x0, z1 - z0);
     cx_ = (x0 + x1) / 2;
     cz_ = (z0 + z1) / 2;
@@ -22,6 +28,15 @@ void MiniMap::set_track(const Track& track) {
     for (int i = 0; i <= 240; ++i) {
         Vec3 p = track.point(i * track.length / 240);
         line_.push_back(map(p.x, p.z));
+    }
+    branches_.clear();
+    for (const Branch& b : track.branches) {
+        branches_.emplace_back();
+        int n = std::max(8, int(b.len / 8.0));
+        for (int i = 0; i <= n; ++i) {
+            Vec3 p = b.path->point(i * b.len / n);
+            branches_.back().push_back(map(p.x, p.z));
+        }
     }
     Vec3 s = track.point(0.0);
     start_ = map(s.x, s.z);
@@ -42,6 +57,11 @@ void MiniMap::draw(Draw& d) const {
     std::vector<P2d> pts;
     for (auto [x, y] : line_) pts.push_back({rx + x, ry + y});
     d.line(pts, 3.0, rgb(0.85, 0.85, 0.9));
+    for (const auto& line : branches_) {
+        pts.clear();
+        for (auto [x, y] : line) pts.push_back({rx + x, ry + y});
+        d.line(pts, 2.5, rgb(0.7, 0.75, 0.85));
+    }
     d.quad(rx + start_.first, ry + start_.second, 0.012, 0.012, WHITE);
     for (const MapCar& c : cars_) {
         if (c.me) continue;

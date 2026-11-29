@@ -53,11 +53,11 @@ struct Widgets {
 };
 
 using StartFn = std::function<std::optional<std::string>(const std::string& mode, const std::string& driver,
-                                                         const std::string& address, double c, int laps)>;
+                                                         const std::string& address, double c, int laps, int cup)>;
 
 class HomeScreen {
 public:
-    HomeScreen(StartFn on_start, const std::string& name, const std::string& address, double c, int laps);
+    HomeScreen(StartFn on_start, const std::string& name, const std::string& address, double c, int laps, int cup = 0);
     bool enabled = true;
     void draw(Draw& d, double time);
     void input(const std::string& key);
@@ -69,9 +69,9 @@ public:
 private:
     StartFn on_start_;
     double c_;
-    int laps_;
+    int laps_, cup_;
     InputField name_, address_;
-    Button modes_[4], c_button_, lap_button_;
+    Button modes_[4], c_button_, lap_button_, cup_button_;
     std::string tips_[4], status_;
     PadNav nav_;
     Widgets widgets_;

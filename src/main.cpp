@@ -19,6 +19,7 @@
 extern char** environ;
 #endif
 
+#include "circuits/circuits.hpp"
 #include "game.hpp"
 #include "net/client.hpp"
 
@@ -30,16 +31,17 @@ struct Args {
     double c = 100.0, max_beta = 0.99;
     bool host = false, testing = false;
     std::string join, name, race;
-    int port = net::DEFAULT_PORT, laps = 2;
+    int port = net::DEFAULT_PORT, laps = 2, cup = 1;
 };
 
 const char* USAGE =
     "usage: lightspeed [--c C] [--max-beta B] [--host] [--join CODE|HOST[:PORT]] [--name NAME]\n"
-    "                  [--race {quick,gp}] [--port PORT] [--laps N] [--testing]\n\n"
+    "                  [--race {quick,gp}] [--cup N] [--port PORT] [--laps N] [--testing]\n\n"
     "Lightspeed Racing - special relativity at 100 u/s\n\n"
     "  --c C              speed of light in units/s (default 100)\n"
     "  --max-beta B       engine top speed as a fraction of c, must be < 1 (default 0.99)\n"
     "  --race {quick,gp}  skip the home screen: quick race or Grand Prix\n"
+    "  --cup N            Grand Prix cup 1-4: Photon, Lorentz, Doppler, Event Horizon (default 1; implies --race gp)\n"
     "  --laps N           laps per round (default 2; multiplayer: set by the host)\n"
     "  --testing          testing mode: the original HUD with the full physics panel instead of the speedometer dials\n\n"
     "multiplayer:\n"
@@ -74,6 +76,10 @@ Args parse(int argc, char** argv) {
             else if (k == "--race") {
                 a.race = val();
                 if (a.race != "quick" && a.race != "gp") fail("argument --race: invalid choice: '" + a.race + "'");
+            } else if (k == "--cup") {
+                a.cup = std::stoi(val());
+                if (a.cup < 1 || a.cup > int(circuits::cups().size())) fail("argument --cup: must be between 1 and 4");
+                if (a.race.empty()) a.race = "gp";
             } else if (k == "--port") a.port = std::stoi(val());
             else if (k == "--laps") a.laps = std::stoi(val());
             else if (k == "--testing") a.testing = true;
@@ -159,11 +165,11 @@ std::unique_ptr<Session> host_session(const Args& a, const std::string& name) {
     return s;
 }
 
-std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode) {
+std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode, int cup = 0) {
     Config cfg;
     cfg.c = c;
     cfg.max_beta = max_beta;
-    return std::make_unique<LocalSession>(cfg, laps, std::nullopt, mode);
+    return std::make_unique<LocalSession>(cfg, laps, std::nullopt, mode, cup);
 }
 
 std::unique_ptr<Session> demo_session() { return local(100.0, 0.99, 3, "quick"); }
@@ -182,7 +188,7 @@ int main(int argc, char** argv) {
                 auto [h, p] = net::parse_address(net::resolve_room(args.join), args.port);
                 session = connect(h, p, args.name);
             } else {
-                session = local(args.c, args.max_beta, args.laps, args.race);
+                session = local(args.c, args.max_beta, args.laps, args.race, args.cup - 1);
             }
         } catch (const std::exception& e) {
             std::cerr << "Could not connect: " << e.what() << "\n";
@@ -249,11 +255,11 @@ int main(int argc, char** argv) {
             game = std::make_unique<Game>(demo_session(), true, back_home, args.testing);
             g = game.get();
             auto start = [&](const std::string& mode, const std::string& driver, const std::string& address, double c,
-                             int laps) -> std::optional<std::string> {
+                             int laps, int cup) -> std::optional<std::string> {
                 std::unique_ptr<Session> s;
                 try {
                     if (mode == "gp" || mode == "quick") {
-                        s = local(c, args.max_beta, laps, mode);
+                        s = local(c, args.max_beta, laps, mode, cup);
                         s->player()->kind = driver;
                     } else if (mode == "host") {
                         if (!server_started) {
@@ -275,7 +281,7 @@ int main(int argc, char** argv) {
                 return std::nullopt;
             };
             game->home = std::make_unique<ui::HomeScreen>(start, args.name, !args.join.empty() ? args.join : !local_room(args.port).empty() ? local_room(args.port) : "127.0.0.1",
-                                                          args.c, args.laps);
+                                                          args.c, args.laps, args.cup - 1);
         }
         // Automated visual checks: LIGHTSPEED_KEYS="frame:key,..." presses keys at given frames,
         // LIGHTSPEED_SCREENSHOT="file.bmp[:frame]" saves that frame (default 180) and quits.

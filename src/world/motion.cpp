@@ -65,7 +65,7 @@ void Slider::update(double t) {
 bool on_track(Body& body, const Track& track, double margin) {
     Projection p = track.project_near(body.pos.x, body.pos.z, body.seg);
     body.seg = p.seg;
-    return std::abs(p.lateral) <= track.half_width + margin;
+    return std::abs(p.lateral) <= track.half_width_of(p) + margin;
 }
 
 // Height of a car after a substep.  The vertical motion is a game rule (Newtonian gravity)
@@ -111,12 +111,12 @@ void move_body(Body& body, double h, const Track& track, bool grip) {
     Projection pr = track.project_near(x, z, body.seg);
     body.seg = pr.seg;
     double s = pr.s, lat = pr.lateral;
-    double lim = track.wall - body.radius;
+    double lim = track.wall_of(pr) - body.radius;
     if (std::abs(lat) > lim) {
         // Barrier: infinitely heavy and at rest in S.  The normal component is reversed and
         // reduced; the result stays slower than light because no component grows.
         double side = lat > 0.0 ? 1.0 : -1.0;
-        Vec3 r = track.right(s);
+        Vec3 r = track.right_of(pr);
         double over = (std::abs(lat) - lim) * side;
         body.pos = {x - r.x * over, body.pos.y, z - r.z * over};
         Vec3 n{-side * r.x, 0.0, -side * r.z};  // back towards the track
@@ -134,7 +134,7 @@ void move_body(Body& body, double h, const Track& track, bool grip) {
     bool air = body.airborne();
     if (body.pos.y < floor || !car || !air) body.pos.y = (body.pos.y < floor || !air) ? floor : body.pos.y;
     if (car) {
-        int pad = (!track.pads.empty() && !car->air) ? track.pad_at(s, lat) : -1;
+        int pad = (!track.pads.empty() && !car->air && pr.route < 0) ? track.pad_at(s, lat) : -1;
         if (pad >= 0 && pad != car->on_pad && car->speed > 0.0) car->boost_pad();
         car->on_pad = pad;
     }

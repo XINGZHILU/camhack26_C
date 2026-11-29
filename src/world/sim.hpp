@@ -123,6 +123,7 @@ public:
     Colour colour;
     std::unique_ptr<LapTracker> lap;
     double target = 0.0, speed = 0.0, throttle = 0.0, steer = 0.0;
+    unsigned routes() const;
     int on_pad = -1;
     std::optional<std::array<double, 4>> boost;     // (before, kick, after, tau)
     std::optional<std::array<double, 3>> wall_hit;  // (before, after, tau)
@@ -366,9 +367,10 @@ public:
 class LocalSession : public Session {
 public:
     explicit LocalSession(const Config& cfg = {}, int laps = 2, std::optional<unsigned> seed = {},
-                          std::string mode = "quick");
+                          std::string mode = "quick", int cup = 0);
     std::mt19937_64 rng;
     std::string mode;
+    int cup;                               // index into circuits::cups()
     std::vector<const Level*> cup_levels;  // Grand Prix order
     int round = 1;
     std::map<Car*, int> points;

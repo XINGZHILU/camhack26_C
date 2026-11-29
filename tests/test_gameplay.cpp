@@ -72,19 +72,38 @@ TEST_CASE("prediction code matches the world", "[gameplay]") {
 
 TEST_CASE("AI racers lap every level", "[gameplay]") {
     for (const Level& lv : circuits::levels()) {
+        INFO(lv.name);
         World w(Config{}, &lv, true, false);
         const Track& tr = *w.track;
         bool inside = true;
         while (w.t < 110.0) {
             w.advance(1.0 / 30.0);
-            for (auto& car : w.ai)
-                inside = inside && std::abs(tr.project_near(car->pos.x, car->pos.z, car->seg).lateral) <= tr.wall;
+            for (auto& car : w.ai) {
+                Projection p = tr.project_near(car->pos.x, car->pos.z, car->seg);
+                inside = inside && std::abs(p.lateral) <= tr.wall_of(p);
+            }
         }
         CHECK(inside);
         int min_laps = 99;
         for (auto& car : w.ai) min_laps = std::min(min_laps, car->lap->laps);
         CHECK(min_laps >= 1);
     }
+}
+
+TEST_CASE("Grand Prix races its cup in order", "[cup]") {
+    LocalSession s(Config{}, 1, 3u, "gp", 2);
+    const circuits::Cup& cup = circuits::cups()[2];
+    REQUIRE(s.cup_levels.size() == 4);
+    for (int i = 0; i < 4; ++i) CHECK(s.cup_levels[size_t(i)]->index == cup.levels[size_t(i)]);
+    CHECK(s.world().level == s.cup_levels[0]);
+    CHECK(s.cup_lines()[0] == "DOPPLER CUP  race 1/4");
+    for (int round = 2; round <= 4; ++round) {
+        s.next_round();
+        CHECK(s.world().level->index == cup.levels[size_t(round - 1)]);
+    }
+    s.next_round();  // the next cup
+    CHECK(s.cup == 3);
+    CHECK(s.world().level->index == circuits::cups()[3].levels[0]);
 }
 
 TEST_CASE("single player rounds change level", "[gameplay]") {

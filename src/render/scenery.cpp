@@ -74,8 +74,6 @@ std::vector<StaticPart> build_static(const World& world) {
     const Theme& theme = level.theme;
     std::mt19937_64 rng(1000 + level.index);
     double hw = tr.half_width;
-    int nseg = int(std::lround(tr.length / 2.0));
-    double ds = tr.length / nseg;
     double glow = theme.night ? GLOW : LIT;
 
     MeshBuilder ground, grid;
@@ -112,30 +110,73 @@ std::vector<StaticPart> build_static(const World& world) {
     }
 
     MeshBuilder road, marks, props;
-    std::vector<double> lanes;
-    for (int k = 0; k < 9; ++k) lanes.push_back(-hw + k * hw / 4.0);
     double wall_h = 1.3, wall_t = 0.8;
-    for (int k = 0; k < int(std::ceil(tr.length / 24.0)); ++k) {  // asphalt bands of 24 units act as a ruler
-        double s0 = 24.0 * k, s1 = std::min(24.0 * (k + 1), tr.length);
-        strip(road, tr, s0, s1, lanes, 0.02, rgba(theme.asphalt[k % 2]));
-        for (int sgn : {-1, 1})  // verge between kerb and barrier
-            strip(road, tr, s0, s1, {sgn * (hw + 1.6), sgn * tr.wall}, 0.02, rgba(tint(theme.ground[0], 0.8)), 4.0);
-    }
-    for (int i = 0; i < nseg; i += 2) {  // kerbs (4-unit blocks) and the dashed centre line
-        double s0 = i * ds, s1 = (i + 2) * ds;
-        for (int sgn : {-1, 1}) strip(marks, tr, s0, s1, {sgn * hw, sgn * (hw + 1.6)}, 0.05, rgba(theme.kerb[(i / 2) % 2], glow));
-        if ((i / 2) % 3 == 0) strip(marks, tr, s0, s1, {-0.3, 0.3}, 0.05, rgba(theme.line, glow));
-    }
-    for (int k = 0; k < int(std::ceil(tr.length / 8.0)); ++k) {  // barriers: inner face, top, outer face
-        double s0 = 8.0 * k, s1 = std::min(8.0 * (k + 1), tr.length);
-        RGB3 wcol = theme.wall[k % 2];
-        for (int sgn : {-1, 1}) {
-            double a = sgn * tr.wall, b = sgn * (tr.wall + wall_t);
-            vstrip(props, tr, s0, s1, a, wall_h, rgba(wcol), -sgn);
-            strip(props, tr, s0, s1, {a, b}, wall_h, theme.night ? rgba(theme.wall[1], GLOW) : rgba(tint(wcol, 1.1)), 4.0);
-            vstrip(props, tr, s0, s1, b, wall_h, rgba(tint(wcol, 0.8)), sgn);
+    // Road, verges, kerbs and barriers of the main loop and of each branch.  Where two roads meet,
+    // the pieces of one that lie inside the other's corridor are left out, so the barriers outline
+    // the union of the corridors (which is what move_body enforces).
+    int hint = -1;
+    auto in_branch = [&](const Vec3& p) {
+        for (int b = 0; b < int(tr.branches.size()); ++b) {
+            Projection q = tr.branch_projection(b, p.x, p.z);
+            if (q.route >= 0 && std::abs(q.lateral) < tr.branches[b].path->wall) return true;
         }
-    }
+        return false;
+    };
+    auto in_main = [&](const Vec3& p) {
+        Projection q = tr.project_near(p.x, p.z, hint);
+        hint = q.seg;
+        return q.route < 0 && std::abs(q.lateral) < tr.wall;
+    };
+    auto lay = [&](const Track& path, double len, double y_road, bool branch) {
+        double hw = path.half_width, wall = path.wall;
+        std::vector<double> lanes;
+        for (int k = 0; k < 9; ++k) lanes.push_back(-hw + k * hw / 4.0);
+        auto keep = [&](double s, double lat) {
+            Vec3 p = path.point(s, lat);
+            return branch ? !in_main(p) : !in_branch(p);
+        };
+        for (int k = 0; k < int(std::ceil(len / 24.0)); ++k) {  // asphalt bands of 24 units act as a ruler
+            double s0 = 24.0 * k, s1 = std::min(24.0 * (k + 1), len);
+            strip(road, path, s0, s1, lanes, y_road, rgba(theme.asphalt[k % 2]));
+        }
+        int nseg = int(std::lround(len / 2.0));
+        double ds = len / std::max(nseg, 1);
+        for (int i = 0; i + 1 < nseg; i += 2) {  // verges, kerbs (4-unit blocks) and the dashed centre line
+            double s0 = i * ds, s1 = (i + 2) * ds, sm = (s0 + s1) / 2;
+            for (int sgn : {-1, 1}) {
+                if (keep(sm, sgn * (hw + 0.8)))
+                    strip(marks, path, s0, s1, {sgn * hw, sgn * (hw + 1.6)}, 0.05, rgba(theme.kerb[(i / 2) % 2], glow));
+                if (keep(sm, sgn * (hw + wall) / 2))
+                    strip(road, path, s0, s1, {sgn * (hw + 1.6), sgn * wall}, 0.02, rgba(tint(theme.ground[0], 0.8)), 4.0);
+            }
+            if ((i / 2) % 3 == 0 && (!branch || keep(sm, 0.0)))
+                strip(marks, path, s0, s1, {-0.3, 0.3}, 0.05, rgba(theme.line, glow));
+        }
+        double piece = path.branches.empty() && tr.branches.empty() ? 8.0 : 4.0;
+        for (int k = 0; k < int(std::ceil(len / piece)); ++k) {  // barriers: inner face, top, outer face
+            double s0 = piece * k, s1 = std::min(piece * (k + 1), len);
+            RGB3 wcol = theme.wall[int(s0 / 8.0) % 2];
+            for (int sgn : {-1, 1}) {
+                if (!keep((s0 + s1) / 2, sgn * wall)) continue;
+                double a = sgn * wall, b = sgn * (wall + wall_t);
+                vstrip(props, path, s0, s1, a, wall_h, rgba(wcol), -sgn);
+                strip(props, path, s0, s1, {a, b}, wall_h, theme.night ? rgba(theme.wall[1], GLOW) : rgba(tint(wcol, 1.1)), 4.0);
+                vstrip(props, path, s0, s1, b, wall_h, rgba(tint(wcol, 0.8)), sgn);
+            }
+        }
+        for (int k = 0; k < int(len / 40.0); ++k) {  // posts / lamps on the barriers
+            double s = k * 40.0;
+            for (int sgn : {-1, 1}) {
+                if (!keep(s, sgn * wall)) continue;
+                Vec3 p = path.point(s, sgn * (wall + wall_t / 2));
+                props.box({p.x, wall_h + 1.2, p.z}, {0.45, 2.4, 0.45},
+                          rgba(k % 5 ? RGB3{0.85, 0.85, 0.85} : RGB3{0.95, 0.75, 0.1}), 3, path.heading(s));
+                if (theme.night) props.box({p.x, wall_h + 2.6, p.z}, {0.9, 0.5, 0.9}, rgba({1.0, 0.85, 0.55}, GLOW), 1);
+            }
+        }
+    };
+    lay(tr, tr.length, 0.02, false);
+    for (const Branch& b : tr.branches) lay(*b.path, b.len, 0.025, true);
     for (int row = 0; row < 2; ++row)  // chequered start / finish line
         for (int col = 0; col < int(2 * hw / 2.0); ++col) {
             double s0 = row * 2.0, l0 = -hw + col * 2.0;
@@ -153,15 +194,6 @@ std::vector<StaticPart> build_static(const World& world) {
                                tr.point(a + 0.8 - 1.5 * f1, q1, 0.07), tr.point(a + 0.8 - 1.5 * f0, q0, 0.07),
                                rgba({0.2, 1.0, 0.95}, GLOW));
                 }
-        }
-    }
-    for (int k = 0; k < int(tr.length / 40.0); ++k) {  // posts / lamps on the barriers
-        double s = k * 40.0;
-        for (int sgn : {-1, 1}) {
-            Vec3 p = tr.point(s, sgn * (tr.wall + wall_t / 2));
-            props.box({p.x, wall_h + 1.2, p.z}, {0.45, 2.4, 0.45}, rgba(k % 5 ? RGB3{0.85, 0.85, 0.85} : RGB3{0.95, 0.75, 0.1}),
-                      3, tr.heading(s));
-            if (theme.night) props.box({p.x, wall_h + 2.6, p.z}, {0.9, 0.5, 0.9}, rgba({1.0, 0.85, 0.55}, GLOW), 1);
         }
     }
     for (auto& [pos, right] : world.clocks) {  // clock faces (hands are separate entities), built flat
@@ -185,6 +217,7 @@ std::vector<StaticPart> build_static(const World& world) {
     MeshBuilder decor;
     if (level.decor == "meadow") decor_meadow(decor, tr, theme, rng);
     else if (level.decor == "desert") decor_desert(decor, tr, theme, rng);
+    else if (level.decor == "space") decor_space(decor, tr, theme, rng);
     else decor_city(decor, tr, theme, rng);
     MeshBuilder sky = sky_mesh(theme, rng);
     for (MeshBuilder* mb : {&ground, &grid, &road, &marks, &props, &decor}) {  // the terrain lifts every vertex ...

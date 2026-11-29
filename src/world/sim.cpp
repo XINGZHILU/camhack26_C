@@ -173,9 +173,23 @@ void Car::plan() {
     Projection pr = track->project_near(pos.x, pos.z, seg);
     seg = pr.seg;
     double g = rel::gamma(speed, c);
-    double kappa = track->max_curvature(pr.s, 30.0 + c * c / cfg->brake_accel * (g - 1.0) * 1.3);
+    double reach = 30.0 + c * c / cfg->brake_accel * (g - 1.0) * 1.3;
+    double kappa = track->max_curvature(pr.s, reach);
+    if (pr.route >= 0) kappa = std::max(kappa, track->branches[pr.route].path->max_curvature(pr.bs, reach));
+    unsigned take = routes();
+    for (int k = 0; k < int(track->branches.size()) && k < 32; ++k)  // a branch coming up that this car takes
+        if ((take >> k & 1u) && pymod(track->branches[k].s0 - pr.s, track->length) < reach)
+            kappa = std::max(kappa, track->branches[k].path->max_curvature(0.0, reach));
     double u_max = 0.85 * cfg->max_yaw_rate / std::max(kappa, 1e-6);
     target = std::min(ai_beta * c, u_max / std::sqrt(1.0 + (u_max / c) * (u_max / c)));
+}
+
+// AI: which branches to take this lap (bit k: branches[k]), different per car and lap.
+unsigned Car::routes() const {
+    uint32_t h = uint32_t((lap ? lap->laps : 0) + 7) * 2654435761u ^ uint32_t(std::lround(lane * 10.0 + 1000.0)) * 40503u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    return h ^ (h >> 15);
 }
 
 // AI, every substep: steer towards a point ahead on its lane, chase the target speed.
@@ -183,7 +197,13 @@ void Car::autopilot() {
     Projection pr = track->project_near(pos.x, pos.z, seg);
     seg = pr.seg;
     double u = std::abs(speed) * rel::gamma(speed, cfg->c);
-    Vec3 tp = track->point(pr.s + std::min(10.0 + 0.25 * u, 120.0), lane);
+    unsigned take = routes();
+    for (int k = 0; pr.route < 0 && k < int(track->branches.size()) && k < 32; ++k)
+        if (take >> k & 1u) {  // already turning into a branch it takes: follow it, not the main loop
+            Projection b = track->branch_projection(k, pos.x, pos.z);
+            if (b.route >= 0 && std::abs(b.lateral) <= track->branches[k].path->half_width) pr = b;
+        }
+    Vec3 tp = track->along(pr, std::min(10.0 + 0.25 * u, 120.0), lane, take).first;
     steer = clampd(3.0 * wrap_angle(std::atan2(tp.x - pos.x, tp.z - pos.z) - heading), -1.0, 1.0);
     throttle = clampd(0.15 * (target - speed), -1.0, 1.0);
 }
@@ -193,9 +213,8 @@ BodyState Car::predict(double dt) const {
     const BodyState& st = states.back();  // AI cars: follow the track at current speed
     Projection pr = track->project_near(st.pos.x, st.pos.z, seg);
     double sp = vdot(st.vel, {std::sin(st.heading), 0.0, std::cos(st.heading)});
-    double s2 = pr.s + sp * dt;
-    double h2 = track->heading(s2);
-    return {track->lift(track->point(s2, pr.lateral)), vscale({std::sin(h2), 0.0, std::cos(h2)}, sp), h2,
+    auto [p2, h2] = track->along(pr, sp * dt, pr.lateral);
+    return {track->lift(p2), vscale({std::sin(h2), 0.0, std::cos(h2)}, sp), h2,
             st.tau + dt / rel::gamma(sp, cfg->c)};
 }
 
