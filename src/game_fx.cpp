@@ -94,7 +94,7 @@ void Game::threats() {
 void Game::draw_ui() {
     const Theme& th = level_->theme;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, width_, height_);
+    glViewport(vx_, vy_, width_, height_);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
     post_prog_.use();

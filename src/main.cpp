@@ -190,6 +190,8 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Render at the real pixel resolution on Windows instead of being bitmap-stretched by display scaling.
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
         std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
         return 1;
@@ -201,12 +203,24 @@ int main(int argc, char** argv) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_Window* window = SDL_CreateWindow("Lightspeed Racing", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1600, 900,
+    // Fixed-size 16:9 window: the largest that fits in ~85% of the screen, at most 1600 x 900.
+    int win_w = 1600, win_h = 900;
+    SDL_Rect usable;
+    if (SDL_GetDisplayUsableBounds(0, &usable) == 0) {
+        Viewport fit = letterbox(int(usable.w * 0.85), int(usable.h * 0.85));
+        if (fit.w < win_w) {
+            win_w = fit.w;
+            win_h = fit.h;
+        }
+    }
+    SDL_Window* window = SDL_CreateWindow("Lightspeed Racing", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, win_w, win_h,
                                           SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window) {
         std::cerr << "Could not open window: " << SDL_GetError() << "\n";
         return 1;
     }
+    SDL_SetWindowMinimumSize(window, 640, 360);
+    int snap_w = win_w, snap_h = win_h;  // last 16:9 size, to tell which edge the user dragged
     SDL_GLContext gl = SDL_GL_CreateContext(window);
     if (!gl) {
         std::cerr << "Could not create an OpenGL 3.3 core context: " << SDL_GetError() << "\n";
@@ -290,6 +304,17 @@ int main(int argc, char** argv) {
             SDL_Event ev;
             while (SDL_PollEvent(&ev)) {
                 if (ev.type == SDL_QUIT) game->quit = true;
+                // Resizable, but snapped back to 16:9. Maximised / fullscreen windows keep their size and
+                // the picture is letterboxed instead.
+                if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED &&
+                    !(SDL_GetWindowFlags(window) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))) {
+                    int w = ev.window.data1, h = ev.window.data2;
+                    bool by_width = std::abs(w - snap_w) >= std::abs(h - snap_h) * ASPECT;
+                    int tw = by_width ? w : int(h * ASPECT + 0.5), th = by_width ? int(w / ASPECT + 0.5) : h;
+                    if (std::abs(tw - w) > 1 || std::abs(th - h) > 1) SDL_SetWindowSize(window, tw, th);
+                    snap_w = tw;
+                    snap_h = th;
+                }
                 game->handle_event(ev);
             }
             auto now = std::chrono::steady_clock::now();
@@ -297,7 +322,11 @@ int main(int argc, char** argv) {
             last = now;
             int w, h;
             SDL_GL_GetDrawableSize(window, &w, &h);
-            game->frame(std::min(dt, 0.25), std::max(w, 1), std::max(h, 1));
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);  // black bars around the 16:9 picture, if any
+            glViewport(0, 0, w, h);
+            glClearColor(0, 0, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            game->frame(std::min(dt, 0.25), letterbox(std::max(w, 1), std::max(h, 1)));
             if (!shot.empty() && frame == shot_frame) {
                 std::vector<unsigned char> px(size_t(w) * h * 4);
                 glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());

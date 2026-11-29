@@ -21,6 +21,7 @@ uniform float fog_k;
 uniform float mist_k;
 uniform float mist_h;
 uniform float particle_box;   // > 0: this mesh is a field of weather particles of that size
+uniform float particle_height; // vertical extent of that field (wrapped separately from x / z)
 uniform float world_time;
 
 out vec4 v_color;
@@ -62,9 +63,14 @@ void main() {
         // Weather: each particle drifts with the air (velocity obj_vel) and the field is
         // wrapped around the observer.  The vertex holds the particle's starting point,
         // the normal its corner offset (x: sideways, y: along the motion or up).
-        float b = particle_box;
-        vec3 c = a_pos.xyz + obj_vel * world_time;
-        c = obs_pos + mod(c - obs_pos + 0.5 * b, b) - 0.5 * b;
+        // Horizontally the field is a b x b square centred on the observer; vertically a band
+        // of height h from a little below the observer, so falling rain (or rising pollen)
+        // re-enters at the other end of the band and the field stays evenly filled.
+        float b = particle_box, h = particle_height, floor_y = -0.15 * h;
+        vec3 r = a_pos.xyz + obj_vel * world_time - obs_pos;
+        r.xz = mod(r.xz + 0.5 * b, b) - 0.5 * b;
+        r.y = floor_y + mod(r.y - floor_y, h);
+        vec3 c = obs_pos + r;
         vec3 to = vec3(c.x - obs_pos.x, 0.0, c.z - obs_pos.z);
         vec3 side = normalize(vec3(to.z, 0.0, -to.x) + vec3(1e-4, 0.0, 0.0));
         vec3 along = a_normal.z > 0.5 ? normalize(obj_vel) : vec3(0.0, 1.0, 0.0);
