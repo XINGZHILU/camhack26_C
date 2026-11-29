@@ -4,7 +4,7 @@ A C++20 port of [Lightspeed Racing](https://github.com/XINGZHILU/camhack26): a r
 light is only 100 units per second, so length contraction, time dilation, relativity of simultaneity,
 aberration, Doppler shift and beaming are all part of the race.
 
-The port keeps the Python version's gameplay, three circuits, HUD, pause menu, Xbox / PlayStation controller
+The port keeps the Python version's gameplay, three original circuits (plus 13 C++-only ones: 16 in four Grand Prix cups), HUD, pause menu, Xbox / PlayStation controller
 support and command-line options. Its multiplayer protocol is the same newline-delimited JSON, so C++ and
 Python clients and servers can race each other.
 
@@ -60,9 +60,11 @@ on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL
 ./build/lightspeed --race quick         # straight into a quick race (or --race gp)
 ./build/lightspeed --demo               # watch a third-person autoplay quick race
 ./build/lightspeed --demo --race gp     # watch autoplay through a Grand Prix
+./build/lightspeed --cup 3               # Grand Prix: cup 1-4 (Photon, Lorentz, Doppler, Event Horizon)
 ./build/lightspeed --testing            # original HUD with the full physics panel
 ./build/lightspeed --host               # start a server here and join it
 ./build/lightspeed --join HOST[:PORT]   # join a server
+./build/lightspeed --join K7QD          # join by room code (shown in the host's lobby; same Wi-Fi)
 ./build/lightspeed_server --port 50505  # headless server
 ```
 

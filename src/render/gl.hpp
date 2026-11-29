@@ -87,7 +87,8 @@ bool load_gl();
 using Mat4 = std::array<float, 16>;  // column major
 Mat4 identity();
 Mat4 mul(const Mat4& a, const Mat4& b);
-Mat4 perspective(double hfov_deg, double aspect, double near, double far);
+// shift_x moves the picture sideways by that much of the screen width (lens shift; 0.5 = half a screen).
+Mat4 perspective(double hfov_deg, double aspect, double near, double far, double shift_x = 0.0);
 // Model matrix: translate(pos) * yaw (heading about +y) * pitch (about local x) * roll (local z) * scale.
 Mat4 model_matrix(Vec3 pos, double yaw, double pitch = 0.0, double roll = 0.0, Vec3 scale = {1, 1, 1});
 // View for a camera at `eye` facing heading `yaw`, pitched down by `pitch` (radians).

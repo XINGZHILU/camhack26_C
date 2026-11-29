@@ -90,6 +90,7 @@ RaceView NetSession::race_view() {
         std::snprintf(buf, sizeof buf, "press Enter when ready (%zu/%zu ready)", race.value("ready", json::array()).size(),
                       names.size());
         v.note = std::string(buf) + (contains(race["ready"], id) ? " - you are ready" : "");
+        if (!invite.empty()) *v.note += "  |  " + invite;
     } else if (!entered && (state == COUNTDOWN || state == RACING)) {
         v.note = "round in progress - you start in the next one";
     }

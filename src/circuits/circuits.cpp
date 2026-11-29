@@ -6,12 +6,20 @@ namespace ls::circuits {
 
 const std::vector<Level>& levels() {
     static const std::vector<Level> all = [] {
-        std::vector<Level> v{meadow_speedway(), desert_canyon(), neon_city()};
+        std::vector<Level> v{meadow_speedway(), desert_canyon(), neon_city(), sunshine_circuit(), cowbell_meadows(), harbour_town(), aqua_park(), dune_raceway(), frost_peak(), volcano_rim(), palm_beach(), jungle_ruins(), skyline_night(), midnight_docks(), starlight_summit(), rainbow_road()};
         for (size_t i = 0; i < v.size(); ++i)
             if (v[i].index != int(i)) throw std::logic_error("circuit index must match its position");
         return v;
     }();
     return all;
+}
+
+const std::vector<Cup>& cups() {
+    static const std::vector<Cup> v{{"Photon Cup", {0, 1, 2, 3}},
+                                    {"Lorentz Cup", {4, 5, 6, 7}},
+                                    {"Doppler Cup", {8, 9, 10, 11}},
+                                    {"Event Horizon Cup", {12, 13, 14, 15}}};
+    return v;
 }
 
 const Level& random_level(std::mt19937_64& rng, const Level* current) {

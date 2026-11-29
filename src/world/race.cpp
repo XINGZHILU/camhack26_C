@@ -160,17 +160,17 @@ std::vector<Body*> Session::bodies() {
 }
 
 // ------------------------------------------------------------------ single player
-static std::vector<const Level*> shuffled_levels(std::mt19937_64& rng) {
+static std::vector<const Level*> cup_order(int cup) {
     std::vector<const Level*> out;
-    for (const Level& lv : circuits::levels()) out.push_back(&lv);
-    std::shuffle(out.begin(), out.end(), rng);
+    for (int i : circuits::cups()[size_t(cup)].levels) out.push_back(&circuits::levels()[size_t(i)]);
     return out;
 }
 
-LocalSession::LocalSession(const Config& cfg, int laps, std::optional<unsigned> seed, std::string mode_)
-    : rng(seed ? *seed : std::random_device{}()), mode(std::move(mode_)) {
+LocalSession::LocalSession(const Config& cfg, int laps, std::optional<unsigned> seed, std::string mode_, int cup_)
+    : rng(seed ? *seed : std::random_device{}()), mode(std::move(mode_)),
+      cup(std::clamp(cup_, 0, int(circuits::cups().size()) - 1)) {
     help = "W/S drive  A/D steer  Space use item  [ ] change c  Backspace back on track  G post FX  H help  Esc menu";
-    cup_levels = shuffled_levels(rng);
+    cup_levels = cup_order(cup);
     const Level* first = mode == "gp" ? cup_levels[0] : &circuits::random_level(rng);
     world_ = std::make_unique<World>(cfg, first);
     for (Car* car : world_->cars()) points[car] = 0;
@@ -182,10 +182,11 @@ void LocalSession::next_round() {
     World& w = *world_;
     const Level* lv;
     if (mode == "gp") {
-        if (round >= int(cup_levels.size())) {  // cup over: a new one starts
+        if (round >= int(cup_levels.size())) {  // cup over: the next cup starts
             round = 0;
             for (Car* car : w.cars()) points[car] = 0;
-            cup_levels = shuffled_levels(rng);
+            cup = (cup + 1) % int(circuits::cups().size());
+            cup_levels = cup_order(cup);
         }
         ++round;
         lv = cup_levels[round - 1];
@@ -230,11 +231,13 @@ std::vector<std::string> LocalSession::cup_lines() const {
     std::string head = "SEASON POINTS";
     int n = int(cup_levels.size());
     if (mode == "gp") {
-        head = fmt("GRAND PRIX  race %d/%d", round, n);
+        std::string title = circuits::cups()[size_t(cup)].name;
+        std::transform(title.begin(), title.end(), title.begin(), ::toupper);
+        head = fmt("%s  race %d/%d", title.c_str(), round, n);
         if (round == n && race->state == RESULTS && !table.empty()) {
             std::string name = table[0].first->kind;
             std::transform(name.begin(), name.end(), name.begin(), ::toupper);
-            head = "GRAND PRIX CHAMPION: " + name + " !";
+            head = title + " CHAMPION: " + name + " !";
         }
     }
     std::vector<std::string> out{head};

@@ -15,6 +15,12 @@ void Panel::draw(Draw& d, double x, double y) const {
 
 void MiniMap::set_track(const Track& track) {
     auto [x0, x1, z0, z1] = track.bbox;
+    for (const Branch& b : track.branches) {
+        x0 = std::min(x0, b.path->bbox[0]);
+        x1 = std::max(x1, b.path->bbox[1]);
+        z0 = std::min(z0, b.path->bbox[2]);
+        z1 = std::max(z1, b.path->bbox[3]);
+    }
     k_ = size / std::max(x1 - x0, z1 - z0);
     cx_ = (x0 + x1) / 2;
     cz_ = (z0 + z1) / 2;
@@ -22,6 +28,15 @@ void MiniMap::set_track(const Track& track) {
     for (int i = 0; i <= 240; ++i) {
         Vec3 p = track.point(i * track.length / 240);
         line_.push_back(map(p.x, p.z));
+    }
+    branches_.clear();
+    for (const Branch& b : track.branches) {
+        branches_.emplace_back();
+        int n = std::max(8, int(b.len / 8.0));
+        for (int i = 0; i <= n; ++i) {
+            Vec3 p = b.path->point(i * b.len / n);
+            branches_.back().push_back(map(p.x, p.z));
+        }
     }
     Vec3 s = track.point(0.0);
     start_ = map(s.x, s.z);
@@ -42,6 +57,11 @@ void MiniMap::draw(Draw& d) const {
     std::vector<P2d> pts;
     for (auto [x, y] : line_) pts.push_back({rx + x, ry + y});
     d.line(pts, 3.0, rgb(0.85, 0.85, 0.9));
+    for (const auto& line : branches_) {
+        pts.clear();
+        for (auto [x, y] : line) pts.push_back({rx + x, ry + y});
+        d.line(pts, 2.5, rgb(0.7, 0.75, 0.85));
+    }
     d.quad(rx + start_.first, ry + start_.second, 0.012, 0.012, WHITE);
     for (const MapCar& c : cars_) {
         if (c.me) continue;
@@ -86,7 +106,7 @@ void Dial::draw(Draw& d, double x, double y, double r) const {
     d.rotated_quad(x, y, 0.006, r * 0.95, 0, -0.5, -SWEEP + 2 * SWEEP * f, rgb(1.0, 0.35, 0.2));
     d.circle(x, y, 0.008, LIGHT_GRAY, 16);
     Panel{0, 0.5, 0.55, title}.draw(d, x, y - r * 1.2);
-    d.text(value_text, x, y - r * 0.85, 0.85, 0, 0, WHITE);
+    d.text(value_text, x, y - r * 0.85, 0.85, 0, 0, WHITE, Font::Bold);
 }
 
 static std::string g_label(double b) {
@@ -128,7 +148,7 @@ static void speed_bar(Draw& d, double beta, const std::string& label) {
         d.quad(x, y - 0.012, 0.002, 0.03, WHITE);
         d.text(strf("%gc", b), x, y - 0.03, 0.55, b > 0.99 ? 0.5 : 0.0, 0.5, WHITE);
     }
-    d.text(label, 0, y + 0.018, 0.85, 0, 0, WHITE);
+    d.text(label, 0, y + 0.018, 0.85, 0, 0, WHITE, Font::Bold);
 }
 
 void Hud::draw(Draw& d) const {
@@ -147,7 +167,7 @@ void Hud::draw(Draw& d) const {
         rank.draw(d, left + 0.015, above);
     }
     small_banner.draw(d, 0, 0.06);
-    d.text(big_banner, 0, 0.16, 5.0, 0, 0, WHITE);
+    d.text(big_banner, 0, 0.16, 5.0, 0, 0, WHITE, Font::BoldItalic);
     minimap.draw(d);
 }
 

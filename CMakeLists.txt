@@ -29,7 +29,20 @@ add_library(lightspeed_core STATIC
   src/circuits/circuits.cpp
   src/circuits/meadow_speedway.cpp
   src/circuits/desert_canyon.cpp
-  src/circuits/neon_city.cpp)
+  src/circuits/neon_city.cpp
+  src/circuits/sunshine_circuit.cpp
+  src/circuits/cowbell_meadows.cpp
+  src/circuits/harbour_town.cpp
+  src/circuits/aqua_park.cpp
+  src/circuits/dune_raceway.cpp
+  src/circuits/frost_peak.cpp
+  src/circuits/volcano_rim.cpp
+  src/circuits/palm_beach.cpp
+  src/circuits/jungle_ruins.cpp
+  src/circuits/skyline_night.cpp
+  src/circuits/midnight_docks.cpp
+  src/circuits/starlight_summit.cpp
+  src/circuits/rainbow_road.cpp)
 target_include_directories(lightspeed_core PUBLIC src)
 if(MSVC)
   target_compile_options(lightspeed_core PUBLIC /W3 /D_USE_MATH_DEFINES)

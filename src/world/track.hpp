@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -31,9 +32,14 @@ struct Pad {
 };
 
 struct Projection {
-    double s, lateral;
-    int seg;
+    double s, lateral;  // s on the main loop (mapped onto it inside a branch); lateral on the road the point is on
+    int seg;            // main-loop segment (the hint for the next call)
+    int route = -1;     // -1: main loop, k: branches[k]
+    double bs = 0.0;    // arc length along the branch
 };
+
+class Track;
+struct Branch;
 
 class Track {
 public:
@@ -45,6 +51,7 @@ public:
     std::string name;
     double width, half_width, wall;  // wall: lateral distance of the barriers
     std::vector<Pad> pads;
+    std::vector<Branch> branches;  // alternative routes that leave and rejoin the main loop
     std::function<double(double, double)> height = [](double, double) { return 0.0; };  // terrain
     std::function<P2(double, double)> height_grad = [](double, double) { return P2{0.0, 0.0}; };
 
@@ -61,10 +68,19 @@ public:
     double max_curvature(double s, double distance) const;
     std::pair<double, double> project(double x, double z) const;
     Projection project_near(double x, double z, int hint) const;  // hint < 0: no hint
-    bool near(double x, double z, double radius) const;
+    bool near(double x, double z, double radius, double upto = -1.0) const;  // upto >= 0: only s <= upto
     Vec3 lift(Vec3 p) const { return {p.x, p.y + height(p.x, p.z), p.z}; }
     bool on_track(double x, double z, double margin = 1.5) const;
     int pad_at(double s, double lateral) const;
+    // Open centripetal Catmull-Rom through `via` from main-loop s0 to s1, joining the loop tangentially.
+    void add_branch(double s0, double s1, const std::vector<P2>& via, double width = 20.0);
+    double wall_of(const Projection& p) const;
+    double half_width_of(const Projection& p) const;
+    Vec3 right_of(const Projection& p) const;
+    // Point (lateral offset) and heading d ahead along the road p is on; on the main loop `take` is a bit mask
+    // of the branches to turn into when their fork comes up.
+    std::pair<Vec3, double> along(const Projection& p, double d, double lateral, unsigned take = 0) const;
+    Projection branch_projection(int k, double x, double z) const;  // route = k, or -1 if off its length
 
 private:
     struct SegResult {
@@ -79,6 +95,14 @@ private:
     std::pair<int, double> vertex(double s) const;
     SegResult seg_result(double x, double z, int i) const;
     Projection answer(double x, double z, int i, double t, double qx, double qz) const;
+    Projection project_main(double x, double z, int hint, double upto = 1e300) const;
+};
+
+struct Branch {
+    double s0, s1;  // fork and merge on the main loop
+    std::shared_ptr<Track> path;  // closed polyline whose first `len` units are the branch
+    double len;
+    std::array<double, 4> bbox;   // of the branch corridor
 };
 
 Track stadium(double straight = 1200.0, double radius = 220.0);

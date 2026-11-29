@@ -35,7 +35,7 @@ struct Theme {
     double mist_density = 0.0;   // extra ground mist: density at height 0 ...
     double mist_height = 10.0;   // ... falling off as exp(-height / mist_height)
     double sun_glow = 0.5;       // fog brightening when looking towards the sun
-    std::string weather;         // particles in the air: "pollen", "dust" or "rain"
+    std::string weather;         // particles in the air: "pollen", "dust", "rain", "snow" or "embers"
     Colour grade{1.0, 1.0, 1.0}; // colour grade of the final image
     double bloom = 0.6;          // glow around bright pixels (post-processing)
 };
@@ -56,6 +56,12 @@ struct Ramp {
     double frac, height, radius;  // jump ramp
 };
 
+struct BranchSpec {
+    double frac0, frac1;   // leaves the main loop at this lap fraction, rejoins at that one
+    std::vector<P2> via;   // control points of the alternative route
+    double width = 20.0;
+};
+
 struct Level {
     int index;
     std::string name;
@@ -69,6 +75,7 @@ struct Level {
     std::array<double, 3> ai_beta{0.93, 0.955, 0.975};  // AI racers' top speeds (fractions of c)
     Hills hills{0.0, 200.0, 200.0, 0.0};
     std::vector<Ramp> ramps;
+    std::vector<BranchSpec> branches;
 
     // Built on first use: the layout plus boost pads and terrain.
     const Track& track() const;

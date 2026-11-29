@@ -253,7 +253,7 @@ void NetSession::on_snap(const json& m) {
     set_state(p, *mine, 1, t);
     Projection pr = p.track->project_near(p.pos.x, p.pos.z, -1);
     p.seg = pr.seg;
-    p.on_pad = p.track->pads.empty() ? -1 : p.track->pad_at(pr.s, pr.lateral);  // as on the server
+    p.on_pad = p.track->pads.empty() || pr.route >= 0 ? -1 : p.track->pad_at(pr.s, pr.lateral);  // as on the server
     for (auto& [s, thr, st] : pending) {
         predict(thr, st);
         t += TICK;

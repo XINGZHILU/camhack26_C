@@ -100,6 +100,7 @@ private:
     std::mt19937_64 rng_{3};
     Vec3 obs_{}, obs_vel_{};
     double cam_yaw_ = 0.0, cam_pitch_ = 0.0;
+    double view_shift_ = 0.0;  // lens shift of the 3D view (screen widths); left of the home screen's panel
     render::Mat4 viewproj_ = render::identity();
     std::array<float, 3> glare_a_{}, glare_b_{}, glare_col_b_{1.0f, 0.9f, 0.7f};
     bool advanced_ = false;  // the session moved on this frame

@@ -15,3 +15,7 @@
   with the Apple software renderer the game runs at only a few fps.
 * The user may run their own server on the default port 50505: use another `--port` (e.g. 50611) for
   automated multiplayer runs and never kill processes you did not start.
+* Circuits: `circuits::levels()` (index = position, sent over the network; only the first 3 exist in
+  the Python game), `circuits::cups()` = 4 Grand Prix cups of 4 levels. `Level::branches` are alternate
+  routes (`Track::add_branch`): `Projection::route` (-1 = main loop) / `bs`, laps still use main-loop `s`;
+  use `wall_of`, `half_width_of`, `right_of`, `along` instead of the main-loop-only fields.
