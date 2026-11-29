@@ -202,7 +202,7 @@ HomeScreen::HomeScreen(StartFn on_start, const std::string& name, const std::str
     address_.text = address;
     address_.limit = 64;
     const char* modes[4][3] = {{"GRAND PRIX", "gp", "3 races, one per level, points + youngest-driver bonus"},
-                               {"QUICK RACE", "quick", "endless races on random levels vs 3 AI drivers"},
+                               {"QUICK RACE", "quick", "vs 3 AI drivers"},
                                {"HOST ONLINE RACE", "host", "start a server here; friends enter your room code"},
                                {"JOIN ONLINE RACE", "join", "joins the room code (or IP) in the top right"}};
     for (int i = 0; i < 4; ++i) {

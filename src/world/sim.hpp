@@ -381,6 +381,7 @@ public:
     World& world() override { return *world_; }
     Car* player() override { return world_->player; }
     void next_round();
+    void switch_map(int direction);
     void advance(double real_dt, double throttle, double steer) override;
     std::vector<std::string> cup_lines() const;
     RaceView race_view() override;

@@ -58,6 +58,8 @@ on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL
 ```sh
 ./build/lightspeed                      # home screen
 ./build/lightspeed --race quick         # straight into a quick race (or --race gp)
+./build/lightspeed --demo               # watch a third-person autoplay quick race
+./build/lightspeed --demo --race gp     # watch autoplay through a Grand Prix
 ./build/lightspeed --cup 3               # Grand Prix: cup 1-4 (Photon, Lorentz, Doppler, Event Horizon)
 ./build/lightspeed --testing            # original HUD with the full physics panel
 ./build/lightspeed --host               # start a server here and join it
@@ -67,6 +69,8 @@ on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL
 ```
 
 Other options: `--name`, `--port`, `--laps`, `--c` (speed of light, 30-1000) and `--max-beta`.
+In demo mode the car is driven by the autopilot in third-person view, with the HUD and minimap visible; press `[` / `]` (controller LB / RB) to switch maps.
+During a **QUICK RACE**, press **T** to toggle autopilot on or off.
 
 ## Controls
 
