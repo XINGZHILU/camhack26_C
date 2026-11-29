@@ -68,7 +68,7 @@ TEST_CASE("every effect plays, stays in range and ends", "[audio]") {
     CHECK(m.active_sfx() == SFX_KINDS);
     Level all = render(m, longest + 0.05);
     CHECK(all.finite);
-    CHECK(all.peak <= 1.0);
+    CHECK(all.peak < 0.65);  // the limiter keeps a pile-up of effects out of heavy saturation
     CHECK(m.active_sfx() == 0);
 }
 

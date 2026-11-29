@@ -26,7 +26,7 @@ double sfx_length(Sfx kind) {
 
 Mixer::Mixer(int rate_)
     : rate(rate_), music_(std::make_unique<Music>(rate_)), sfx_now_(sfx_gain), hp_a_(lp_coef(150, rate_)),
-      roar_a_(lp_coef(900, rate_)), roar_lo_a_(lp_coef(240, rate_)) {}
+      roar_a_(lp_coef(900, rate_)), roar_lo_a_(lp_coef(240, rate_)), limit_release_(std::exp(-1.0 / (0.25 * rate_))) {}
 Mixer::~Mixer() = default;
 
 void Mixer::set_track(Track t) { music_->set_track(t); }
@@ -222,8 +222,11 @@ void Mixer::render(float* out, int frames) {
             music_->intensity = intensity;
             music_->render(ml, mr);
         }
-        out[2 * i] = float(std::tanh(sl * sfx_now_ + ml * music_now_));
-        out[2 * i + 1] = float(std::tanh(sr * sfx_now_ + mr * music_now_));
+        double l = sl * sfx_now_ + ml * music_now_, r = sr * sfx_now_ + mr * music_now_;
+        limit_ = std::max(std::max(std::abs(l), std::abs(r)), limit_ * limit_release_);  // instant attack, slow release
+        double g = limit_ > 0.7 ? 0.7 / limit_ : 1.0;  // keeps tanh in its clean range
+        out[2 * i] = float(std::tanh(l * g));
+        out[2 * i + 1] = float(std::tanh(r * g));
     }
 }
 
