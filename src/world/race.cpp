@@ -32,6 +32,7 @@ bool Race::set_ready(Car* car) {
 void Race::remove(Car* car) {
     ready.erase(car);
     std::erase(entrants, car);
+    std::erase_if(results, [car](const RaceResult& r) { return r.car == car; });  // the car is deleted next
 }
 
 bool Race::finished(const Car* car) const {
@@ -74,7 +75,7 @@ bool Race::update() {
                 changed = true;
             }
         bool timeout = first_finish && t > *first_finish + grace;
-        if (results.size() == entrants.size() || timeout) {
+        if (std::all_of(entrants.begin(), entrants.end(), [this](Car* c) { return finished(c); }) || timeout) {
             for (Car* c : standings())
                 if (!finished(c)) results.push_back({c, std::nullopt, std::nullopt});
             state = RESULTS;
