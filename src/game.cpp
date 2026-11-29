@@ -149,8 +149,12 @@ void Game::input(std::string key) {
         key = key == "pad a" && lobby ? "enter" : it != PAD_KEYS.end() ? it->second : key;  // online lobby: ready
     }
     if (key == "t") {
-        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick" && !demo) {
-            autopilot = !autopilot;
+        if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
+            if (demo)  // --demo quick race: take over the wheel
+                demo = false;
+            else
+                autopilot = !autopilot;
+            update_hud();
             return;
         }
     }
