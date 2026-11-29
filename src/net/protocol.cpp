@@ -3,6 +3,15 @@
 #include <algorithm>
 #include <stdexcept>
 
+#ifdef _WIN32
+#include <asio.hpp>
+#else
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#endif
+
 namespace ls::net {
 
 std::string encode(const json& msg) { return msg.dump() + "\n"; }
@@ -26,6 +35,46 @@ std::pair<std::string, int> parse_address(const std::string& text, int default_p
         return {text.substr(0, colon), std::stoi(text.substr(colon + 1))};
     }
     return {text, default_port};
+}
+
+static bool reachable(const std::string& ip) { return ip.rfind("127.", 0) != 0 && ip.rfind("169.254.", 0) != 0; }
+
+std::vector<std::string> lan_addresses() {
+    std::vector<std::pair<int, std::string>> found;  // (rank, address); rank 0 = Wi-Fi/Ethernet
+#ifdef _WIN32
+    asio::io_context io;
+    asio::ip::tcp::resolver resolver(io);
+    std::error_code ec;
+    for (auto& e : resolver.resolve(asio::ip::tcp::v4(), asio::ip::host_name(), "", ec))
+        found.push_back({0, e.endpoint().address().to_string()});
+#else
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) == 0) {
+        for (ifaddrs* a = list; a; a = a->ifa_next) {
+            if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET) continue;
+            if (!(a->ifa_flags & IFF_UP) || (a->ifa_flags & IFF_LOOPBACK)) continue;
+            char buf[INET_ADDRSTRLEN];
+            if (!inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in*>(a->ifa_addr)->sin_addr, buf, sizeof buf)) continue;
+            std::string name = a->ifa_name ? a->ifa_name : "";
+            bool physical = name.rfind("en", 0) == 0 || name.rfind("eth", 0) == 0 || name.rfind("wl", 0) == 0;
+            found.push_back({physical ? 0 : 1, buf});
+        }
+        freeifaddrs(list);
+    }
+#endif
+    std::stable_sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    std::vector<std::string> out;
+    for (auto& [rank, ip] : found)
+        if (reachable(ip) && std::find(out.begin(), out.end(), ip) == out.end()) out.push_back(ip);
+    return out;
+}
+
+std::string join_hint(int port) {
+    auto ips = lan_addresses();
+    if (ips.empty()) return "";
+    std::string hint = "join at " + ips[0] + ":" + std::to_string(port);
+    for (size_t i = 1; i < ips.size() && i < 3; ++i) hint += " or " + ips[i] + ":" + std::to_string(port);
+    return hint;
 }
 
 #define LS_CONFIG_FIELDS(X)                                                                                      \

@@ -41,6 +41,7 @@ public:
     int seq = 0;
     double acc = 0.0, t_local = 0.0, t_server = 0.0;
     bool got_players = false;
+    std::string invite;  // host only: where other players can join, shown in the lobby
 
     World& world() override { return *world_; }
     Car* player() override { return player_.get(); }

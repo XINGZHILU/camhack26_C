@@ -41,6 +41,19 @@ TEST_CASE("protocol roundtrip and addresses", "[net]") {
     CHECK(parse_address("[::1]:99") == std::pair<std::string, int>{"::1", 99});
 }
 
+TEST_CASE("lan addresses are IPv4 addresses other machines can reach") {
+    for (auto& ip : lan_addresses()) {
+        std::error_code ec;
+        auto addr = asio::ip::make_address_v4(ip, ec);
+        CHECK(!ec);
+        CHECK(!addr.is_loopback());
+        CHECK(ip.rfind("169.254.", 0) != 0);
+    }
+    std::string hint = join_hint(50611);
+    CHECK((hint.empty() || hint.rfind("join at ", 0) == 0));
+    if (!hint.empty()) CHECK(hint.find(":50611") != std::string::npos);
+}
+
 struct ServerFixture {
     Server srv{Config{}, 2};
     std::shared_ptr<FakeLink> wa = std::make_shared<FakeLink>(), wb = std::make_shared<FakeLink>();

@@ -145,6 +145,12 @@ std::unique_ptr<Session> connect(const std::string& host, int port, const std::s
     }
 }
 
+std::unique_ptr<Session> host_session(const Args& a, const std::string& name) {
+    auto s = connect("127.0.0.1", a.port, name, 10.0);
+    static_cast<net::NetSession&>(*s).invite = net::join_hint(a.port);
+    return s;
+}
+
 std::unique_ptr<Session> local(double c, double max_beta, int laps, const std::string& mode) {
     Config cfg;
     cfg.c = c;
@@ -163,7 +169,7 @@ int main(int argc, char** argv) {
         try {
             if (args.host) {
                 start_server(args);
-                session = connect("127.0.0.1", args.port, args.name, 10.0);
+                session = host_session(args, args.name);
             } else if (!args.join.empty()) {
                 auto [h, p] = net::parse_address(args.join, args.port);
                 session = connect(h, p, args.name);
@@ -230,7 +236,7 @@ int main(int argc, char** argv) {
                             start_server(args);
                             server_started = true;
                         }
-                        s = connect("127.0.0.1", args.port, driver, 10.0);
+                        s = host_session(args, driver);
                     } else {
                         auto [h, p] = net::parse_address(address.empty() ? "127.0.0.1" : address, args.port);
                         s = connect(h, p, driver);
