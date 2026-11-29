@@ -65,7 +65,7 @@ void Slider::update(double t) {
 bool on_track(Body& body, const Track& track, double margin) {
     Projection p = track.project_near(body.pos.x, body.pos.z, body.seg);
     body.seg = p.seg;
-    return std::abs(p.lateral) <= track.half_width + margin;
+    return std::abs(p.lateral) <= track.half_width_of(p) + margin;
 }
 
 // Height of a car after a substep.  The vertical motion is a game rule (Newtonian gravity)
