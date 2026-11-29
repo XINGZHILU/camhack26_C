@@ -336,6 +336,12 @@ int main(int argc, char** argv) {
             glClearColor(0, 0, 0, 1);
             glClear(GL_COLOR_BUFFER_BIT);
             game->frame(std::min(dt, 0.25), letterbox(std::max(w, 1), std::max(h, 1)));
+            if (g && g->demo && g->home) {  // keep the demo inside the selected cup
+                const std::array<int, 4>& in = circuits::cups()[size_t(g->home->cup())].levels;
+                int idx = game->world->level ? game->world->level->index : -1;
+                if (std::find(in.begin(), in.end(), idx) == in.end())
+                    g->set_session(demo_session(g->home->cup()), true);
+            }
             if (!shot.empty() && frame == shot_frame) {
                 std::vector<unsigned char> px(size_t(w) * h * 4);
                 glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
