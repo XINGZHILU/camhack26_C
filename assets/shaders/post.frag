@@ -1,4 +1,4 @@
-#version 150
+#version 330 core
 uniform sampler2D tex;
 uniform vec2 texel;           // size of one pixel in uv units
 uniform float bloom;          // glow around bright pixels (neon, beamed light ahead)

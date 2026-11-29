@@ -1,10 +1,10 @@
-#version 150
-uniform mat4 p3d_ModelMatrix;
-uniform mat4 p3d_ViewProjectionMatrix;
-uniform vec4 p3d_ColorScale;
-in vec4 p3d_Vertex;
-in vec3 p3d_Normal;
-in vec4 p3d_Color;
+#version 330 core
+uniform mat4 u_model;
+uniform mat4 u_viewproj;
+uniform vec4 u_colour_scale;
+in vec4 a_pos;
+in vec3 a_normal;
+in vec4 a_colour;
 
 uniform vec3 obs_pos;
 uniform vec3 obs_vel;
@@ -57,21 +57,21 @@ float fog_amount(float L, float h0, float h1) {
 }
 
 void main() {
-    vec3 world = (p3d_ModelMatrix * p3d_Vertex).xyz;
+    vec3 world = (u_model * a_pos).xyz;
     if (particle_box > 0.0) {
         // Weather: each particle drifts with the air (velocity obj_vel) and the field is
         // wrapped around the observer.  The vertex holds the particle's starting point,
         // the normal its corner offset (x: sideways, y: along the motion or up).
         float b = particle_box;
-        vec3 c = p3d_Vertex.xyz + obj_vel * world_time;
+        vec3 c = a_pos.xyz + obj_vel * world_time;
         c = obs_pos + mod(c - obs_pos + 0.5 * b, b) - 0.5 * b;
         vec3 to = vec3(c.x - obs_pos.x, 0.0, c.z - obs_pos.z);
         vec3 side = normalize(vec3(to.z, 0.0, -to.x) + vec3(1e-4, 0.0, 0.0));
-        vec3 along = p3d_Normal.z > 0.5 ? normalize(obj_vel) : vec3(0.0, 1.0, 0.0);
-        world = c + side * p3d_Normal.x + along * p3d_Normal.y;
+        vec3 along = a_normal.z > 0.5 ? normalize(obj_vel) : vec3(0.0, 1.0, 0.0);
+        world = c + side * a_normal.x + along * a_normal.y;
     }
-    vec3 nrm = normalize(mat3(p3d_ModelMatrix) * p3d_Normal);
-    float flag = p3d_Color.a;
+    vec3 nrm = normalize(mat3(u_model) * a_normal);
+    float flag = a_colour.a;
     vec3 light = vec3(1.0);
     if (flag > 0.75)        // hemispheric ambient + sun (lit in the world frame)
         light = mix(amb_ground, amb_sky, 0.5 + 0.5 * nrm.y) + sun_col * max(dot(nrm, sun_dir), 0.0);
@@ -84,7 +84,7 @@ void main() {
         float c2 = light_c * light_c;
         // Moving bodies are Lorentz-contracted along their own velocity in S.
         if (fx.y > 0.5 && particle_box <= 0.0)
-            world = p3d_ModelMatrix[3].xyz + contract(world - p3d_ModelMatrix[3].xyz, w);
+            world = u_model[3].xyz + contract(world - u_model[3].xyz, w);
         // Separation at the observer's world time (motion linearised about the anchor).
         vec3 d = world - obs_pos - w * obj_dt;
         float t_ret = retarded_dt(d, w);
@@ -117,8 +117,8 @@ void main() {
             D = gamma_of(v) * (1.0 - dot(v, n) / light_c) / (gamma_of(w) * (1.0 - dot(w, n) / light_c));
         }
     }
-    gl_Position = p3d_ViewProjectionMatrix * vec4(pos, 1.0);
-    v_color = vec4(p3d_Color.rgb * p3d_ColorScale.rgb * light, 1.0);
+    gl_Position = u_viewproj * vec4(pos, 1.0);
+    v_color = vec4(a_colour.rgb * u_colour_scale.rgb * light, 1.0);
     v_fog = flag > 0.35 ? fog_amount(dist, obs_pos.y, world.y) : 0.0;
     v_sun = pow(max(dot(normalize(world - obs_pos + vec3(0.0, 1e-4, 0.0)), sun_dir), 0.0), 6.0);
     v_doppler = D;

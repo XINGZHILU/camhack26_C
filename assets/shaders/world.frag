@@ -1,4 +1,4 @@
-#version 150
+#version 330 core
 in vec4 v_color;
 in float v_doppler;
 in float v_fog;
