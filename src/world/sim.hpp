@@ -50,7 +50,7 @@ struct Config {
     double armour_time = 6.0;      // Rest-Mass Armour duration (proper seconds) ...
     double armour_factor = 8.0;    // ... and how much heavier the car gets
     double photon_energy = 1500.0; // Photon Blast energy in the shooter's rest frame
-    double gravity = 35.0;         // downward acceleration per second of proper time
+    double gravity = 35.0;         // downward acceleration in the track frame
     double shard_rapidity = 0.06;  // each rapidity shard raises the limiter by this rapidity
     int max_shards = 8;
     double history_span = 240.0;   // world seconds of world-line history kept for light delay

@@ -93,10 +93,13 @@ void Car::teleport(Vec3 p, double h, double t) {
 }
 
 // World velocity from the forward speed and the sideways slip, which is measured in the car's
-// own frame and so appears reduced by 1/gamma in S: |v| stays below c.
+// own frame and so appears reduced by 1/gamma in S.  A fall is capped so that |v| stays below c.
 void Car::compose() {
-    double g = rel::gamma(speed, cfg->c);
-    vel = vadd(vadd(vscale(forward(), speed), vscale(right(), slip / g)), Vec3{0.0, vy / g, 0.0});
+    double c = cfg->c, g = rel::gamma(speed, c);
+    Vec3 flat = vadd(vscale(forward(), speed), vscale(right(), slip / g));
+    double room = 0.98 * std::sqrt(std::max(0.0, c * c - vdot(flat, flat)));
+    vy = clampd(vy, -room * g, room * g);
+    vel = vadd(flat, Vec3{0.0, vy / g, 0.0});
 }
 
 // After a knock the car keeps pointing where it was going (plus a small yaw kick).  The new
