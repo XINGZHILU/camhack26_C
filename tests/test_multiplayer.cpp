@@ -157,6 +157,35 @@ TEST_CASE_METHOD(ServerFixture, "DNF after the grace period, and leaving", "[net
     CHECK(list[0][1] == "Alice");
 }
 
+TEST_CASE_METHOD(ServerFixture, "a finisher leaving keeps the round going", "[net]") {
+    Race& race = *srv.race;
+    for (Client* c : {a, b}) srv.on_message(c, {{"t", "ready"}});
+    run_world(srv, race.countdown + 0.1);
+    a->car->lap->laps = 2;
+    run_world(srv, 0.5);
+    REQUIRE(race.results.size() == 1);
+    srv.leave(a);
+    run_world(srv, 0.5);
+    CHECK(race.state == RACING);
+    CHECK(race.results.empty());
+}
+
+TEST_CASE_METHOD(ServerFixture, "long names are cut by character and photons outlive no shooter", "[net]") {
+    std::string name;
+    for (int i = 0; i < 20; ++i) name += "\xc3\xa9";  // e-acute, two bytes each
+    auto link = std::make_shared<FakeLink>();
+    Client* c = srv.join(name, link);
+    CHECK(c->name.size() == 32);
+    CHECK(link->last("players").is_object());
+    a->car->item = "photon";
+    srv.on_message(a, {{"t", "use"}});
+    srv.tick();
+    REQUIRE_FALSE(srv.world->photons.empty());
+    srv.leave(a);
+    CHECK(srv.world->photons.empty());
+    run_world(srv, 1.0);
+}
+
 TEST_CASE_METHOD(ServerFixture, "player collision reported to both", "[net]") {
     World& w = *srv.world;
     const Track& tr = *w.track;
