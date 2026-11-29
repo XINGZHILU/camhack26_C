@@ -207,7 +207,7 @@ std::pair<double, double> Track::project(double x, double z) const {
 
 // With a hint (the segment found last time for a body that has moved a little) walk along
 // the polyline, which is much cheaper than the ring search on the grid.
-Projection Track::project_near(double x, double z, int hint) const {
+Projection Track::project_main(double x, double z, int hint) const {
     if (hint >= 0) {
         int i = hint;
         SegResult best = seg_result(x, z, i);
@@ -258,7 +258,9 @@ Projection Track::project_near(double x, double z, int hint) const {
 }
 
 // True if the centre line passes within `radius` (cheap bounded grid search).
-bool Track::near(double x, double z, double radius) const {
+bool Track::near(double x, double z, double radius, double upto) const {
+    for (const Branch& b : branches)
+        if (b.path->near(x, z, radius, b.len)) return true;
     double r2 = radius * radius;
     int64_t ci = int64_t(std::floor(x / cell_)), cj = int64_t(std::floor(z / cell_));
     int64_t reach = int64_t(radius / cell_) + 1;
@@ -267,7 +269,7 @@ bool Track::near(double x, double z, double radius) const {
             auto it = grid_.find(key(gx, gz));
             if (it == grid_.end()) continue;
             for (int i : it->second)
-                if (seg_result(x, z, i).d2 <= r2) return true;
+                if ((upto < 0.0 || cum[i] <= upto) && seg_result(x, z, i).d2 <= r2) return true;
         }
     return false;
 }
@@ -282,6 +284,80 @@ int Track::pad_at(double s, double lateral) const {
         if (p.lat0 <= lateral && lateral <= p.lat1 && pymod(s - p.s0, length) <= p.s1 - p.s0) return int(k);
     }
     return -1;
+}
+
+// Outside the main corridor, the branch corridor the point is in (or overshoots least).
+Projection Track::project_near(double x, double z, int hint) const {
+    Projection m = project_main(x, z, hint);
+    if (branches.empty() || std::abs(m.lateral) <= wall) return m;
+    Projection best = m;
+    double over = std::abs(m.lateral) - wall;
+    for (int k = 0; k < int(branches.size()); ++k) {
+        Projection b = branch_projection(k, x, z);
+        if (b.route < 0) continue;
+        double o = std::abs(b.lateral) - branches[k].path->wall;
+        if (o < over) {
+            over = o;
+            best = b;
+            best.seg = m.seg;
+        }
+    }
+    return best;
+}
+
+Projection Track::branch_projection(int k, double x, double z) const {
+    const Branch& b = branches[k];
+    if (x < b.bbox[0] || x > b.bbox[1] || z < b.bbox[2] || z > b.bbox[3]) return {0.0, 0.0, -1, -1, 0.0};
+    Projection p = b.path->project_near(x, z, -1);
+    if (p.s > b.len) return {0.0, 0.0, -1, -1, 0.0};  // on the closing segment of the path
+    return {pymod(b.s0 + p.s / b.len * pymod(b.s1 - b.s0, length), length), p.lateral, -1, k, p.s};
+}
+
+void Track::add_branch(double s0, double s1, const std::vector<P2>& via, double width_) {
+    auto at = [&](double s) {
+        Vec3 p = point(s);
+        return P2{p.x, p.z};
+    };
+    std::vector<P2> ctrl{at(s0 - 40.0), at(s0)};
+    ctrl.insert(ctrl.end(), via.begin(), via.end());
+    ctrl.push_back(at(s1));
+    ctrl.push_back(at(s1 + 40.0));
+    std::vector<P2> pts;
+    for (size_t k = 1; k + 2 < ctrl.size(); ++k) {
+        int m = std::max(4, int(dist(ctrl[k], ctrl[k + 1]) / 0.5));
+        for (int i = 0; i < m; ++i) pts.push_back(catmull(ctrl[k - 1], ctrl[k], ctrl[k + 1], ctrl[k + 2], double(i) / m));
+    }
+    pts.push_back(ctrl[ctrl.size() - 2]);
+    double open = 0.0;
+    for (size_t i = 0; i + 1 < pts.size(); ++i) open += dist(pts[i], pts[i + 1]);
+    auto path = std::make_shared<Track>(pts, width_, wall - half_width, 2.0, name + " branch");
+    double len = path->length * open / (open + dist(pts.back(), pts.front()));
+    double m = path->wall + 2.0;
+    branches.push_back({pymod(s0, length), pymod(s1, length), path, len,
+                        {path->bbox[0] - m, path->bbox[1] + m, path->bbox[2] - m, path->bbox[3] + m}});
+}
+
+double Track::wall_of(const Projection& p) const { return p.route < 0 ? wall : branches[p.route].path->wall; }
+double Track::half_width_of(const Projection& p) const {
+    return p.route < 0 ? half_width : branches[p.route].path->half_width;
+}
+Vec3 Track::right_of(const Projection& p) const { return p.route < 0 ? right(p.s) : branches[p.route].path->right(p.bs); }
+
+std::pair<Vec3, double> Track::along(const Projection& p, double d, double lateral, unsigned take) const {
+    if (p.route >= 0) {
+        const Branch& b = branches[p.route];
+        double t = p.bs + d;
+        if (t < 0.0) return {point(b.s0 + t, lateral), heading(b.s0 + t)};
+        if (t <= b.len) return {b.path->point(t, lateral), b.path->heading(t)};
+        double s = b.s1 + (t - b.len);
+        return {point(s, lateral), heading(s)};
+    }
+    for (int k = 0; k < int(branches.size()) && k < 32; ++k) {
+        const Branch& b = branches[k];
+        double f = pymod(b.s0 - p.s, length);
+        if ((take >> k & 1u) && f <= d) return along(Projection{b.s0, 0.0, -1, k, 0.0}, d - f, lateral);
+    }
+    return {point(p.s + d, lateral), heading(p.s + d)};
 }
 
 // The original oval: two straights joined by semicircles, s = 0 mid right straight.

@@ -117,8 +117,9 @@ std::pair<Vec3, double> World::grid_slot(int i) const {
 void World::respawn_on_track(Car& car) {
     const Track& tr = *track;
     Projection p = tr.project_near(car.pos.x, car.pos.z, car.seg);
-    double lat = std::max(-tr.half_width + 3.0, std::min(tr.half_width - 3.0, p.lateral));
-    car.teleport(tr.point(p.s, lat), tr.heading(p.s), t);
+    double hw = tr.half_width_of(p);
+    auto [pt, heading] = tr.along(p, 0.0, std::max(-hw + 3.0, std::min(hw - 3.0, p.lateral)));
+    car.teleport(pt, heading, t);
 }
 
 // Advance the world clock by dt (substepped); returns the cars that just completed a lap.
@@ -145,9 +146,10 @@ std::vector<Car*> World::advance(double dt) {
         for (Body* b : ms) b->record(t);
     }
     pickups_update();
-    for (auto& cr : crates)  // a crate knocked over a barrier comes back
-        if (std::abs(tr.project_near(cr->pos.x, cr->pos.z, cr->seg).lateral) > tr.wall + 10.0 && vlen(cr->vel) < 1.0)
-            cr->respawn(t);
+    for (auto& cr : crates) {  // a crate knocked over a barrier comes back
+        Projection cp = tr.project_near(cr->pos.x, cr->pos.z, cr->seg);
+        if (std::abs(cp.lateral) > tr.wall_of(cp) + 10.0 && vlen(cr->vel) < 1.0) cr->respawn(t);
+    }
     std::vector<Car*> done;
     for (Car* car : cars())
         if (car->lap->update(*car, t)) done.push_back(car);

@@ -56,6 +56,12 @@ struct Ramp {
     double frac, height, radius;  // jump ramp
 };
 
+struct BranchSpec {
+    double frac0, frac1;   // leaves the main loop at this lap fraction, rejoins at that one
+    std::vector<P2> via;   // control points of the alternative route
+    double width = 20.0;
+};
+
 struct Level {
     int index;
     std::string name;
@@ -69,6 +75,7 @@ struct Level {
     std::array<double, 3> ai_beta{0.93, 0.955, 0.975};  // AI racers' top speeds (fractions of c)
     Hills hills{0.0, 200.0, 200.0, 0.0};
     std::vector<Ramp> ramps;
+    std::vector<BranchSpec> branches;
 
     // Built on first use: the layout plus boost pads and terrain.
     const Track& track() const;

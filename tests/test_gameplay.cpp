@@ -77,8 +77,10 @@ TEST_CASE("AI racers lap every level", "[gameplay]") {
         bool inside = true;
         while (w.t < 110.0) {
             w.advance(1.0 / 30.0);
-            for (auto& car : w.ai)
-                inside = inside && std::abs(tr.project_near(car->pos.x, car->pos.z, car->seg).lateral) <= tr.wall;
+            for (auto& car : w.ai) {
+                Projection p = tr.project_near(car->pos.x, car->pos.z, car->seg);
+                inside = inside && std::abs(p.lateral) <= tr.wall_of(p);
+            }
         }
         CHECK(inside);
         int min_laps = 99;

@@ -123,6 +123,7 @@ public:
     Colour colour;
     std::unique_ptr<LapTracker> lap;
     double target = 0.0, speed = 0.0, throttle = 0.0, steer = 0.0;
+    unsigned routes() const;
     int on_pad = -1;
     std::optional<std::array<double, 4>> boost;     // (before, kick, after, tau)
     std::optional<std::array<double, 3>> wall_hit;  // (before, after, tau)
