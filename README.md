@@ -10,17 +10,48 @@ Python clients and servers can race each other.
 
 ## Build
 
-Needs CMake 3.20+ and a C++20 compiler. SDL2 is used from the system if found (`brew install sdl2`),
-otherwise it is downloaded and built. nlohmann/json, Asio and Catch2 are fetched by CMake.
+Needs CMake 3.20+ and a C++20 compiler. SDL2 is used from the system if found, otherwise it is downloaded
+and built. nlohmann/json, Asio and Catch2 are fetched by CMake.
+
+### macOS / Linux
 
 ```sh
+brew install sdl2            # macOS (optional); Linux: e.g. sudo apt install libsdl2-dev
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
+### Windows (MSYS2 / MinGW-w64)
+
+Install [MSYS2](https://www.msys2.org/), then in an MSYS2 shell install the UCRT64 toolchain and SDL2:
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+                   mingw-w64-ucrt-x86_64-SDL2
+```
+
+Build from the **MSYS2 UCRT64** shell, or from any shell (e.g. Git Bash) with `C:\msys64\ucrt64\bin` first
+on `PATH`. The compiler, headers and SDL2 must all come from the same toolchain: mixing in another MinGW
+(such as Strawberry Perl's) gives link errors like `undefined reference to nanosleep64`.
+
+```sh
+export PATH=/c/msys64/ucrt64/bin:$PATH      # not needed inside the UCRT64 shell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe \
+      -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Keep `C:\msys64\ucrt64\bin` on `PATH` when running `lightspeed.exe` too, so it finds `SDL2.dll` and the
+GCC runtime DLLs (a missing or mismatched DLL shows up as exit code `0xc0000139`).
+
+### Notes
+
 `-DLIGHTSPEED_GAME=OFF` builds only the engine-independent core, the server and the tests (no SDL2/OpenGL).
-The client uses an OpenGL 3.3 core context (4.1 on macOS); it is tested on macOS and should work on Linux.
+The client uses an OpenGL 3.3 core context (4.1 on macOS). It is tested on macOS and Windows and should work
+on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL_GL_GetProcAddress`.
 
 ## Run
 

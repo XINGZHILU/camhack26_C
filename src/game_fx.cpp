@@ -85,8 +85,8 @@ void Game::threats() {
         auto [t_hit, b] = found[k];
         Vec3 lp = perceive(vadd(vsub(b->pos, obs_), {0.0, 2.5, 0.0}), b->vel).first;
         if (auto s = screen(vadd(obs_, lp))) {
-            bool far = vlen(lp) > 1.5 * vlen(vsub(b->pos, obs_));
-            threats_.push_back({*s, ui::strf("! %.1fs", t_hit) + (far ? "\ncloser than it appears" : "")});
+            bool looks_far = vlen(lp) > 1.5 * vlen(vsub(b->pos, obs_));
+            threats_.push_back({*s, ui::strf("! %.1fs", t_hit) + (looks_far ? "\ncloser than it appears" : "")});
         }
     }
 }
