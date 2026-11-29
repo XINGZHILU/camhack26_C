@@ -7,6 +7,8 @@
   include SDL or OpenGL (they build into `lightspeed_core` / `lightspeed_net` and the server).
 * Per-frame track lookups use `Track::project_near(x, z, hint)` with the body's `seg` hint; the global
   `project()` is a grid search. Avoid it in scenery loops too.
+* Windows (MSYS2 UCRT64, see README): new GL 2.0+ functions must be added to `LS_GL_FUNCTIONS` in
+  `src/render/gl.hpp`, and `<windows.h>` (via Asio/SDL) defines `near`/`far`/`min`/`max` macros, so avoid those names.
 * The client needs a core-profile context (macOS only offers GL 2.1 otherwise); shaders are `#version 330 core`.
 * Visual checks without input devices: `LIGHTSPEED_KEYS="100:escape,200:w" LIGHTSPEED_SCREENSHOT=out.bmp:300
   ./build/lightspeed --race quick` presses keys at the given frames, saves frame 300 and quits. On a VM
