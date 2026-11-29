@@ -57,6 +57,7 @@ public:
     std::unique_ptr<Session> session;
     World* world = nullptr;
     bool demo, testing, paused = false, quit = false;
+    bool autopilot = false;  // quick race: T hands the player's car to the AI driver
     std::function<void()> on_escape;
     ui::Pads pads;
     ui::Hud hud;

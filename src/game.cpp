@@ -96,6 +96,7 @@ void Game::set_session(std::unique_ptr<Session> s, bool demo_) {
     session = std::move(s);
     world = &session->world();
     demo = demo_;
+    autopilot = false;
     if (paused) toggle_pause();
     hud.visible = !demo;
     flashes_.clear();
@@ -157,8 +158,10 @@ void Game::input(std::string key) {
     if (key == "t") {
         if (auto* local = dynamic_cast<LocalSession*>(session.get()); local && local->mode == "quick") {
             sfx(audio::Sfx::Click, 0.6);
-            demo = !demo;
-            if (demo) first_person = false;
+            if (demo)  // --demo quick race: take over the wheel
+                demo = false;
+            else
+                autopilot = !autopilot;
             update_hud();
             return;
         }
@@ -263,7 +266,7 @@ void Game::update(double dt) {
         if (dynamic_cast<LocalSession*>(session.get())) return;  // the world stands still
         throttle = 0.0;  // an online race can't wait for us
         st = steer_ = 0.0;
-    } else if (demo) {  // attract mode: the AI drives our car too
+    } else if (demo || autopilot) {  // attract mode / autopilot: the AI drives our car too
         Car* p = session->player();
         p->ai_beta = 0.97;
         p->plan();
