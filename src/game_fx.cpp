@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "game.hpp"
+#include "ui/icons.hpp"
 #include "net/client.hpp"
 
 namespace ls {
@@ -40,12 +41,14 @@ void Game::render_effects(double dt) {
         draw_object(photon_mesh_, model_matrix(pos, std::atan2(d.x, d.z)), vscale(d, 0.995 * w.cfg->c), 0.0);
     if (advanced_) {
         Vec3 me = session->player()->pos;
-        for (const Flash& f : session->flash_events()) {  // crash / photon flashes
+        std::vector<Flash> events = session->flash_events();  // a network session hands each out once
+        for (const Flash& f : events) {  // crash / photon flashes
             if (f.energy > 20.0 && flashes_.size() < 16) {
                 flashes_.push_back({vadd(f.pos, {0.0, 1.0, 0.0}), 0.0, 1.5 + 0.2 * std::cbrt(f.energy)});
                 if (vlen(vsub(f.pos, me)) < 12.0) shake_ = std::max(shake_, std::min(2.5, f.energy / 1500.0));
             }
         }
+        flash_sounds(events);
     }
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE);  // additive light
@@ -104,7 +107,7 @@ void Game::threats() {
         Vec3 lp = perceive(vadd(vsub(b->pos, obs_), {0.0, 2.5, 0.0}), b->vel).first;
         if (auto s = screen(vadd(obs_, lp))) {
             bool looks_far = vlen(lp) > 1.5 * vlen(vsub(b->pos, obs_));
-            threats_.push_back({*s, ui::strf("! %.1fs", t_hit) + (looks_far ? "\ncloser than it appears" : "")});
+            threats_.push_back({*s, t_hit, looks_far});
         }
     }
 }
@@ -145,8 +148,8 @@ void Game::draw_ui() {
     } else if (results_ && !(home && home->enabled)) {
         ui::draw_results(draw_, *results_);
     } else {
-        for (auto& [p, text] : threats_)
-            draw_.text(text, p.first * aspect / 2, p.second / 2, 1.1, 0, 0, ui::rgb(1, 0.3, 0.2), ui::Font::Bold);
+        for (const Threat& tr : threats_)  // warning icon at the spot where it appears
+            ui::threat_marker(draw_, tr.at.first * aspect / 2, tr.at.second / 2, tr.t_hit, tr.looks_far, real_time_);
         hud.draw(draw_);
         if (home && home->enabled) home->draw(draw_, real_time_);
     }
