@@ -61,6 +61,7 @@ on Linux. On Windows the GL 2.0+ entry points are loaded at startup through `SDL
 ./build/lightspeed --testing            # original HUD with the full physics panel
 ./build/lightspeed --host               # start a server here and join it
 ./build/lightspeed --join HOST[:PORT]   # join a server
+./build/lightspeed --join K7QD          # join by room code (shown in the host's lobby; same Wi-Fi)
 ./build/lightspeed_server --port 50505  # headless server
 ```
 

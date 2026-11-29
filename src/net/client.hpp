@@ -34,6 +34,7 @@ public:
     std::unique_ptr<Car> player_;
     std::map<int, std::unique_ptr<Car>> remote;  // id -> car of another player
     json race;
+    std::string invite;  // host only, shown in the lobby: "room code K7QD"
     std::vector<int> order;
     int my_laps = 0;
     std::optional<LapTime> last_lap;
