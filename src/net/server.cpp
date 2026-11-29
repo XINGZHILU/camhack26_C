@@ -24,7 +24,10 @@ static std::string clean_name(const std::string& name) {
         if (ch >= 0x20 && ch != 0x7f) out += char(ch);
     size_t a = out.find_first_not_of(' '), b = out.find_last_not_of(' ');
     out = a == std::string::npos ? "" : out.substr(a, b - a + 1);
-    return out.substr(0, 16);
+    size_t chars = 0, end = 0;  // first 16 characters (not bytes), keeping UTF-8 valid
+    for (; end < out.size(); ++end)
+        if ((static_cast<unsigned char>(out[end]) & 0xC0) != 0x80 && ++chars > 16) break;
+    return out.substr(0, end);
 }
 
 static double clamp1(double x) { return std::max(-1.0, std::min(1.0, x)); }
