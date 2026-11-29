@@ -106,7 +106,7 @@ void Dial::draw(Draw& d, double x, double y, double r) const {
     d.rotated_quad(x, y, 0.006, r * 0.95, 0, -0.5, -SWEEP + 2 * SWEEP * f, rgb(1.0, 0.35, 0.2));
     d.circle(x, y, 0.008, LIGHT_GRAY, 16);
     Panel{0, 0.5, 0.55, title}.draw(d, x, y - r * 1.2);
-    d.text(value_text, x, y - r * 0.85, 0.85, 0, 0, WHITE);
+    d.text(value_text, x, y - r * 0.85, 0.85, 0, 0, WHITE, Font::Bold);
 }
 
 static std::string g_label(double b) {
@@ -148,7 +148,7 @@ static void speed_bar(Draw& d, double beta, const std::string& label) {
         d.quad(x, y - 0.012, 0.002, 0.03, WHITE);
         d.text(strf("%gc", b), x, y - 0.03, 0.55, b > 0.99 ? 0.5 : 0.0, 0.5, WHITE);
     }
-    d.text(label, 0, y + 0.018, 0.85, 0, 0, WHITE);
+    d.text(label, 0, y + 0.018, 0.85, 0, 0, WHITE, Font::Bold);
 }
 
 void Hud::draw(Draw& d) const {
@@ -167,7 +167,7 @@ void Hud::draw(Draw& d) const {
         rank.draw(d, left + 0.015, above);
     }
     small_banner.draw(d, 0, 0.06);
-    d.text(big_banner, 0, 0.16, 5.0, 0, 0, WHITE);
+    d.text(big_banner, 0, 0.16, 5.0, 0, 0, WHITE, Font::BoldItalic);
     minimap.draw(d);
 }
 

@@ -7,6 +7,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <sstream>
+#include <stdexcept>
 
 namespace ls::ui {
 
@@ -35,7 +36,7 @@ std::string strf(const char* fmt, ...) {
     return buf;
 }
 
-static constexpr int ATLAS = 512;
+static constexpr int ATLAS_W = 1024;  // atlas width; each font gets a band of it
 
 void Draw::init() {
     prog_ = render::Program(VERT, FRAG);
@@ -51,25 +52,46 @@ void Draw::init() {
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(V), (void*)(4 * sizeof(float)));
     glBindVertexArray(0);
 
-    std::string ttf = render::read_asset("fonts/VeraMono.ttf");
-    auto* data = reinterpret_cast<const unsigned char*>(ttf.data());
-    std::vector<unsigned char> bitmap(ATLAS * ATLAS);
-    stbtt_bakedchar baked[96];
-    stbtt_BakeFontBitmap(data, 0, px_, bitmap.data(), ATLAS, ATLAS, 32, 96, baked);
-    stbtt_fontinfo info;
-    stbtt_InitFont(&info, data, stbtt_GetFontOffsetForIndex(data, 0));
-    int asc, desc, gap;
-    stbtt_GetFontVMetrics(&info, &asc, &desc, &gap);
-    ascent_ = float(asc) * stbtt_ScaleForPixelHeight(&info, px_);
-    for (int i = 0; i < 96; ++i) {
-        const auto& b = baked[i];
-        glyphs_[i] = {b.xoff, b.yoff, b.xoff + float(b.x1 - b.x0), b.yoff + float(b.y1 - b.y0),
-                      b.x0 / float(ATLAS), b.y0 / float(ATLAS), b.x1 / float(ATLAS), b.y1 / float(ATLAS), b.xadvance};
+    // Every font is baked into its own horizontal band of one atlas, so all UI is still one draw call.
+    // Bake sizes are close to the on-screen sizes each font is used at, which keeps small text crisp.
+    struct Spec { const char* file; float px; int band; };
+    const Spec specs[size_t(Font::Count)] = {{"fonts/ChakraPetch-Bold.ttf", 48, 512},
+                                             {"fonts/ChakraPetch-BoldItalic.ttf", 88, 1024},
+                                             {"fonts/ChakraPetch-Medium.ttf", 32, 512},
+                                             {"fonts/Inter.ttf", 36, 512}};
+    int atlas_h = 0;
+    for (const Spec& s : specs) atlas_h += s.band;
+    std::vector<unsigned char> bitmap(size_t(ATLAS_W) * atlas_h);
+    int band_y = 0;
+    for (size_t f = 0; f < size_t(Font::Count); ++f) {
+        const Spec& s = specs[f];
+        std::string ttf = render::read_asset(s.file);
+        auto* data = reinterpret_cast<const unsigned char*>(ttf.data());
+        stbtt_bakedchar baked[96];
+        if (stbtt_BakeFontBitmap(data, 0, s.px, bitmap.data() + size_t(band_y) * ATLAS_W, ATLAS_W, s.band, 32, 96, baked) <= 0)
+            throw std::runtime_error(std::string("font atlas too small for ") + s.file);
+        stbtt_fontinfo info;
+        stbtt_InitFont(&info, data, stbtt_GetFontOffsetForIndex(data, 0));
+        int asc, desc, gap;
+        stbtt_GetFontVMetrics(&info, &asc, &desc, &gap);
+        float k = stbtt_ScaleForPixelHeight(&info, s.px);
+        FontData& fd = fonts_[f];
+        fd.px = s.px;
+        fd.ascent = float(asc) * k;
+        fd.descent = float(desc) * k;
+        fd.em = k * s.px / stbtt_ScaleForMappingEmToPixels(&info, s.px);  // units-per-em in baked pixels
+        for (int i = 0; i < 96; ++i) {
+            const auto& b = baked[i];
+            fd.glyphs[i] = {b.xoff, b.yoff, b.xoff + float(b.x1 - b.x0), b.yoff + float(b.y1 - b.y0),
+                            b.x0 / float(ATLAS_W), (band_y + b.y0) / float(atlas_h), b.x1 / float(ATLAS_W),
+                            (band_y + b.y1) / float(atlas_h), b.xadvance};
+        }
+        band_y += s.band;
     }
     glGenTextures(1, &tex_);
     glBindTexture(GL_TEXTURE_2D, tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ATLAS, ATLAS, 0, GL_RED, GL_UNSIGNED_BYTE, bitmap.data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ATLAS_W, atlas_h, 0, GL_RED, GL_UNSIGNED_BYTE, bitmap.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 }
@@ -142,30 +164,41 @@ static std::vector<std::string> split_lines(const std::string& s) {
     return out;
 }
 
-P2d Draw::text_size(const std::string& s, double scale) const {
-    if (s.empty()) return {0.0, 0.0};
-    double k = TEXT_SIZE * scale / px_;
-    size_t cols = 0;
-    auto lines = split_lines(s);
-    for (auto& l : lines) cols = std::max(cols, l.size());
-    return {double(cols) * glyphs_[0].adv * k, double(lines.size()) * px_ * k};
+// UI units per baked pixel for text() at `scale`.  Sized by the em, so letters are as big as they were in
+// the HUD's original font (Bitstream Vera, whose line height TEXT_SIZE was 1.164 em) whatever the font.
+double Draw::text_k(const FontData& fd, double scale) { return TEXT_SIZE * scale / (1.164 * fd.em); }
+
+double Draw::line_width(const FontData& fd, const std::string& line) {
+    double w = 0.0;
+    for (unsigned char ch : line) w += fd.glyphs[(ch < 32 || ch >= 128 ? '?' : ch) - 32].adv;
+    return w;
 }
 
-void Draw::text(const std::string& s, double x, double y, double scale, double ox, double oy, Col col) {
+P2d Draw::text_size(const std::string& s, double scale, Font f) const {
+    if (s.empty()) return {0.0, 0.0};
+    const FontData& fd = fonts_[size_t(f)];
+    double k = text_k(fd, scale), w = 0.0;
+    auto lines = split_lines(s);
+    for (auto& l : lines) w = std::max(w, line_width(fd, l));
+    return {w * k, double(lines.size()) * fd.px * k};
+}
+
+void Draw::text(const std::string& s, double x, double y, double scale, double ox, double oy, Col col, Font f) {
     if (s.empty()) return;
-    double k = TEXT_SIZE * scale / px_;
-    auto [w, h] = text_size(s, scale);
+    const FontData& fd = fonts_[size_t(f)];
+    double k = text_k(fd, scale);
+    auto [w, h] = text_size(s, scale, f);
     double top = y - (oy - 0.5) * h;  // top of the block
     double left0 = x - (ox + 0.5) * w;
     auto lines = split_lines(s);
     for (size_t li = 0; li < lines.size(); ++li) {
         const std::string& line = lines[li];
-        double lw = double(line.size()) * glyphs_[0].adv * k;
+        double lw = line_width(fd, line) * k;
         double pen = left0 + (ox + 0.5) * (w - lw);  // lines aligned like the block
-        double base = top - (double(li) * px_ + ascent_ + 0.1 * px_) * k;
+        double base = top - (double(li) * fd.px + fd.ascent + 0.1 * fd.px) * k;
         for (unsigned char ch : line) {
             if (ch < 32 || ch >= 128) ch = '?';
-            const Glyph& g = glyphs_[ch - 32];
+            const Glyph& g = fd.glyphs[ch - 32];
             if (ch != ' ') {
                 double x0 = pen + g.x0 * k, x1 = pen + g.x1 * k, y0 = base - g.y0 * k, y1 = base - g.y1 * k;
                 put(x0, y0, g.s0, g.t0, col);
@@ -177,6 +210,42 @@ void Draw::text(const std::string& s, double x, double y, double scale, double o
             }
             pen += g.adv * k;
         }
+    }
+}
+
+void Draw::poly(const std::vector<P2d>& pts, Col col) {
+    for (size_t i = 1; i + 1 < pts.size(); ++i) tri(pts[0], pts[i], pts[i + 1], col);
+}
+
+double Draw::measure(const std::string& s, Font f, double size, double tracking) const {
+    const FontData& fd = fonts_[size_t(f)];
+    double k = size / fd.em, w = 0.0;
+    for (unsigned char ch : s) {
+        if (ch < 32 || ch >= 128) ch = '?';
+        w += fd.glyphs[ch - 32].adv * k + tracking * size;
+    }
+    return s.empty() ? 0.0 : w - tracking * size;  // no letter-spacing after the last glyph
+}
+
+void Draw::label(const std::string& s, double x, double y, Font f, double size, Col col, double ox, double tracking) {
+    if (s.empty()) return;
+    const FontData& fd = fonts_[size_t(f)];
+    double k = size / fd.em;
+    double pen = x - (ox + 0.5) * measure(s, f, size, tracking);
+    double base = y - 0.5 * (fd.ascent + fd.descent) * k;  // centre the ascent..descent box on y
+    for (unsigned char ch : s) {
+        if (ch < 32 || ch >= 128) ch = '?';
+        const Glyph& g = fd.glyphs[ch - 32];
+        if (ch != ' ') {
+            double x0 = pen + g.x0 * k, x1 = pen + g.x1 * k, y0 = base - g.y0 * k, y1 = base - g.y1 * k;
+            put(x0, y0, g.s0, g.t0, col);
+            put(x1, y0, g.s1, g.t0, col);
+            put(x1, y1, g.s1, g.t1, col);
+            put(x0, y0, g.s0, g.t0, col);
+            put(x1, y1, g.s1, g.t1, col);
+            put(x0, y1, g.s0, g.t1, col);
+        }
+        pen += g.adv * k + tracking * size;
     }
 }
 
